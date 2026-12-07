@@ -57,7 +57,7 @@ function itemFor(ref: string): Element | null {
 const thumbFor = (ref: string) => itemFor(ref)?.querySelector('.thumb') ?? null;
 const panel = () => document.querySelector(DETAIL);
 const panelPhoto = () => document.querySelector(`${DETAIL} .detail__photo`);
-const showing = (ref: string) => document.querySelector(`${DETAIL} .detail__name`)?.textContent === ref;
+const showing = (ref: string) => document.querySelector<HTMLElement>(`${DETAIL} .detail__name`)?.dataset.ref === ref;
 
 type DetailKind = 'detalle-abre' | 'detalle-cierra' | 'detalle-cambia';
 

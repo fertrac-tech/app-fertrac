@@ -293,13 +293,14 @@ export function ProductDetail({ product, loading, alias, favorite, dismiss, onDi
                 <ConditionPill condition={product.condition} promoColor={product.promoColor} large />
                 <StockPill stock={product.stock} long large />
               </div>
-<<<<<<< Updated upstream
-              <h2 className="detail__name">{product.ref}</h2>
-=======
               <h2 className="detail__name" data-ref={product.ref}>
                 {product.brand ? `${product.brand} | ${product.ref}` : product.ref}
               </h2>
->>>>>>> Stashed changes
+=======
+              <h2 className="detail__name" data-ref={product.ref}>
+                {product.brand ? `${product.brand} - ${product.ref}` : product.ref}
+              </h2>
+>>>>>>> 3af4387aa4be682d526190604c89861d75e80fb5
               <p className="detail__sub">
                 {[alias || product.name, product.brand, product.line && `Línea ${product.line}`]
                   .filter(Boolean)
