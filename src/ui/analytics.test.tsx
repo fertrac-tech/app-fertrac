@@ -58,7 +58,7 @@ describe('Analítica de uso (GA4)', () => {
   it('detalle: view_item con el producto y la pantalla de origen; compartir y ampliar foto', async () => {
     const { analytics } = renderApp({ route: '/?ref=AMK-2210' });
     const detail = await screen.findByRole('complementary', { name: 'Detalle de producto' });
-    await within(detail).findByRole('heading', { name: 'AMK-2210' });
+    await within(detail).findByRole('heading', { name: 'FERTRAC - AMK-2210' });
     expect(analytics.events('view_item')).toEqual([
       { name: 'view_item', origen: 'catalogo', items: [expect.objectContaining({ item_id: 'AMK-2210', item_name: 'AMORTIGUADOR CABINA T800' })] },
     ]);

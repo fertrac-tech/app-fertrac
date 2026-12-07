@@ -68,6 +68,6 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,
-    coverage: { include: ['src/domain/**', 'src/adapters/**', 'src/app/**'] },
+    coverage: { include: ['src/domain/**', 'src/adapters/**', 'src/app/**'], reporter: ['text-summary', 'json-summary', 'html'] },
   },
 });

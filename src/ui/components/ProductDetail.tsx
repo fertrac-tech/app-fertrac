@@ -293,7 +293,9 @@ export function ProductDetail({ product, loading, alias, favorite, dismiss, onDi
                 <ConditionPill condition={product.condition} promoColor={product.promoColor} large />
                 <StockPill stock={product.stock} long large />
               </div>
-              <h2 className="detail__name">{product.ref}</h2>
+              <h2 className="detail__name" data-ref={product.ref}>
+                {product.brand ? `${product.brand} - ${product.ref}` : product.ref}
+              </h2>
               <p className="detail__sub">
                 {[alias || product.name, product.brand, product.line && `Línea ${product.line}`]
                   .filter(Boolean)
