@@ -198,9 +198,6 @@ describe('Detalle (pantalla 04) y trazabilidad de marca', () => {
     renderApp({ route: '/?ref=AMK-2210' });
     const detail = await screen.findByRole('complementary', { name: 'Detalle de producto' });
     expect(await within(detail).findByRole('heading', { name: 'FERTRAC | AMK-2210' })).toBeInTheDocument();
-=======
-    expect(await within(detail).findByRole('heading', { name: 'FERTRAC - AMK-2210' })).toBeInTheDocument();
->>>>>>> 3af4387aa4be682d526190604c89861d75e80fb5
     expect(within(detail).getByText('$ 412.000')).toBeInTheDocument();
     expect(within(detail).getByText('$ 391.400')).toBeInTheDocument();
     expect(within(detail).getByText('18 und disponibles')).toBeInTheDocument();
@@ -212,9 +209,6 @@ describe('Detalle (pantalla 04) y trazabilidad de marca', () => {
     renderApp({ route: '/?ref=AMK-2210' });
     const detail = await screen.findByRole('complementary', { name: 'Detalle de producto' });
     await within(detail).findByRole('heading', { name: 'FERTRAC | AMK-2210' });
-=======
-    await within(detail).findByRole('heading', { name: 'FERTRAC - AMK-2210' });
->>>>>>> 3af4387aa4be682d526190604c89861d75e80fb5
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Failed to fetch'));
     await userEvent.click(within(detail).getByRole('button', { name: 'Compartir por WhatsApp' }));
@@ -232,9 +226,6 @@ describe('Detalle (pantalla 04) y trazabilidad de marca', () => {
     renderApp({ route: '/?ref=AMK-2210' });
     const detail = await screen.findByRole('complementary', { name: 'Detalle de producto' });
     await within(detail).findByRole('heading', { name: 'FERTRAC | AMK-2210' });
-=======
-    await within(detail).findByRole('heading', { name: 'FERTRAC - AMK-2210' });
->>>>>>> 3af4387aa4be682d526190604c89861d75e80fb5
     const mark = within(detail).getByTestId('watermark');
     expect(mark).toHaveAttribute('aria-hidden', 'true');
     const area = mark.parentElement!;
@@ -248,9 +239,6 @@ describe('Detalle (pantalla 04) y trazabilidad de marca', () => {
     renderApp({ route: '/?ref=AMK-2210' });
     const detail = await screen.findByRole('complementary', { name: 'Detalle de producto' });
     await within(detail).findByRole('heading', { name: 'FERTRAC | AMK-2210' });
-=======
-    await within(detail).findByRole('heading', { name: 'FERTRAC - AMK-2210' });
->>>>>>> 3af4387aa4be682d526190604c89861d75e80fb5
     const dock = within(detail).getByRole('toolbar', { name: 'Acciones del producto' });
     expect(within(dock).getAllByRole('button').map((b) => b.textContent)).toEqual(['WhatsApp', 'Copiar', 'Foto']);
     expect(within(detail).getAllByRole('button', { name: /favorito/i })).toHaveLength(1);
@@ -266,9 +254,6 @@ describe('Detalle (pantalla 04) y trazabilidad de marca', () => {
     const { container } = renderApp({ route: '/?ref=AMK-2210' });
     const detail = await screen.findByRole('complementary', { name: 'Detalle de producto' });
     await within(detail).findByRole('heading', { name: 'FERTRAC | AMK-2210' });
-=======
-    await within(detail).findByRole('heading', { name: 'FERTRAC - AMK-2210' });
->>>>>>> 3af4387aa4be682d526190604c89861d75e80fb5
     expect((await container.catalog.get('AMK-2210'))?.photoUrl).toContain('sz=w200');
     await userEvent.click(within(detail).getByRole('button', { name: 'Ampliar foto' }));
     const dialog = screen.getByRole('dialog', { name: 'Foto de AMORTIGUADOR CABINA T800' });
@@ -281,9 +266,6 @@ describe('Detalle (pantalla 04) y trazabilidad de marca', () => {
     renderApp({ route: '/?ref=AMK-2210' });
     const detail = await screen.findByRole('complementary', { name: 'Detalle de producto' });
     await within(detail).findByRole('heading', { name: 'FERTRAC | AMK-2210' });
-=======
-    await within(detail).findByRole('heading', { name: 'FERTRAC - AMK-2210' });
->>>>>>> 3af4387aa4be682d526190604c89861d75e80fb5
     await userEvent.click(within(detail).getByRole('button', { name: 'Ampliar foto' }));
     const dialog = screen.getByRole('dialog', { name: 'Foto de AMORTIGUADOR CABINA T800' });
     expect(within(dialog).getByText('$ 412.000')).toBeInTheDocument();
@@ -398,12 +380,6 @@ describe('Responsive (compacto · fold abierto · escritorio)', () => {
     first.unmount();
     renderApp({ viewport: 'medium', route: window.location.pathname + window.location.search });
     expect(await screen.findByRole('heading', { name: 'FERTRAC | FAP-3321' })).toBeInTheDocument();
-=======
-    expect(await screen.findByRole('heading', { name: 'FERTRAC - FAP-3321' })).toBeInTheDocument();
-    first.unmount();
-    renderApp({ viewport: 'medium', route: window.location.pathname + window.location.search });
-    expect(await screen.findByRole('heading', { name: 'FERTRAC - FAP-3321' })).toBeInTheDocument();
->>>>>>> 3af4387aa4be682d526190604c89861d75e80fb5
     expect(screen.getByRole('searchbox', { name: 'Buscar en el catálogo' })).toHaveValue('filtro');
   });
 });
