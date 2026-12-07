@@ -1,0 +1,8 @@
+{
+  "caso": "temporalmente_ocupado",
+  "origen": "Manual: no se puede forzar en una captura. Tomado de gs/API.gs (obtenerDatosListaCacheados_ + jsonError_).",
+  "http": 200,
+  "respuesta": { "error": "temporalmente_ocupado" },
+  "forma": { "error": "string" },
+  "nota": "La app reintenta 3 veces con espera 800·2^n ms (src/adapters/appsScript/client.ts)."
+}

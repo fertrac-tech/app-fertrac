@@ -43,7 +43,7 @@ describe('Container transform (View Transitions)', () => {
     const update = () => {
       document.body.insertAdjacentHTML(
         'beforeend',
-        '<aside class="detail"><div class="detail__photo"></div><h2 class="detail__name">A1</h2></aside>',
+        '<aside class="detail"><div class="detail__photo"></div><h2 class="detail__name" data-ref="A1">MARCA - A1</h2></aside>',
       );
     };
     openWithTransform(null, 'A1', update);
