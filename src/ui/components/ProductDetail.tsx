@@ -297,9 +297,7 @@ export function ProductDetail({ product, loading, alias, favorite, dismiss, onDi
                 {product.brand ? `${product.brand} | ${product.ref}` : product.ref}
               </h2>
               <p className="detail__sub">
-                {[alias || product.name, product.brand, product.line && `Línea ${product.line}`]
-                  .filter(Boolean)
-                  .join(' · ')}
+                {alias || product.name}
               </p>
 
               <div className="detail__prices-head">
@@ -334,6 +332,7 @@ export function ProductDetail({ product, loading, alias, favorite, dismiss, onDi
               <dl className="facts">
                 {(
                   [
+                    ['Línea', product.line],
                     ['Categoría', product.category],
                     ['Subcategoría', product.subcategory],
                     ['Tipo', product.type],
