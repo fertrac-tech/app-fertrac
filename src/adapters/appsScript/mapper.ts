@@ -1,5 +1,6 @@
 import { PROMO_COLORS, type Condition, type PromoColor, type Product } from '@/domain/product';
 import { normalize } from '@/domain/text';
+import { isYes, priceAlertFor, type PriceCondition, type PriceConditions } from '@/domain/priceAlert';
 
 /** Índices de columnas de la fila que entrega el Apps Script (Hoja2). */
 export const COL = {
@@ -73,9 +74,19 @@ function parsePromo(value: unknown): number | string | null {
 }
 
 /** Convierte una fila del backend en un producto de dominio. Devuelve null si no tiene referencia. */
-export function rowToProduct(row: CatalogRow, photos: Readonly<Record<string, string>> = {}): Product | null {
+const NO_CONDITIONS: PriceConditions = new Map();
+
+export function rowToProduct(
+  row: CatalogRow,
+  photos: Readonly<Record<string, string>> = {},
+  conditions: PriceConditions = NO_CONDITIONS,
+): Product | null {
   const ref = text(row[COL.REF]);
   if (ref === '') return null;
+  const gross = parseNumber(row[COL.PRECIO_BRUTO]);
+  const rawGross = text(row[COL.PRECIO_BRUTO]);
+  // K con texto (no número): ALERTA. Los netos dependen de K, así que no se muestran.
+  const priceAlert = gross === null && rawGross !== '' ? priceAlertFor(rawGross, conditions) : null;
   return {
     ref,
     name: text(row[COL.PRODUCTO]),
@@ -91,25 +102,41 @@ export function rowToProduct(row: CatalogRow, photos: Readonly<Record<string, st
     conditionText: parseConditionText(row[COL.CONDICION]),
     stock: Math.max(0, parseNumber(row[COL.INV]) ?? 0),
     prices: {
-      gross: parseNumber(row[COL.PRECIO_BRUTO]),
-      net5: parseNumber(row[COL.NETO_5]),
-      net8: parseNumber(row[COL.NETO_8]),
+      gross,
+      net5: priceAlert ? null : parseNumber(row[COL.NETO_5]),
+      net8: priceAlert ? null : parseNumber(row[COL.NETO_8]),
       promo: parsePromo(row[COL.PRECIO_PROMO]),
     },
+    priceAlert,
     promoEnds: text(row[COL.PROMO_FIN]) || null,
     photoUrl: photoUrlFrom(photos[ref] ?? photos[ref.toUpperCase()]) ?? photoUrlFrom(row[COL.FOTO]),
   };
 }
 
 /** `data` incluye la fila de encabezados en la posición 0. */
-export function rowsToProducts(data: readonly CatalogRow[], photos: Readonly<Record<string, string>> = {}): Product[] {
+export function rowsToProducts(
+  data: readonly CatalogRow[],
+  photos: Readonly<Record<string, string>> = {},
+  conditions: PriceConditions = NO_CONDITIONS,
+): Product[] {
   const products: Product[] = [];
   const seen = new Set<string>();
   for (const row of data.slice(1)) {
-    const product = rowToProduct(row, photos);
+    const product = rowToProduct(row, photos, conditions);
     if (!product || seen.has(product.ref)) continue;
     seen.add(product.ref);
     products.push(product);
   }
   return products;
+}
+
+/** Respuesta de `?condiciones=1`: [{ codigo, descripcion, autorizacion }]. Ignora entradas inválidas. */
+export function rowsToPriceConditions(list: unknown): PriceCondition[] {
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((item) => {
+    if (!item || typeof item !== 'object') return [];
+    const { codigo, descripcion, autorizacion } = item as Record<string, unknown>;
+    const code = text(codigo);
+    return code ? [{ code, description: text(descripcion), requiresAuthorization: isYes(autorizacion) }] : [];
+  });
 }

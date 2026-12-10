@@ -540,3 +540,73 @@ describe('Atajo Ctrl + B (buscador)', () => {
     await waitFor(() => expect(screen.getByRole('searchbox', { name: 'Buscar en el catálogo' })).toHaveFocus());
   });
 });
+
+describe('Alerta de precio (K no numérico, hoja CONDICIONES)', () => {
+  it('lista: muestra ALERTA en lugar del precio y no muestra 0', async () => {
+    renderApp({ route: '/?q=ALR' });
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    for (const card of cards()) {
+      const price = card.querySelector('.card__price') as HTMLElement;
+      expect(within(price).getByRole('img', { name: /Alerta de precio/ })).toHaveTextContent('ALERTA');
+      expect(price).not.toHaveTextContent(/\$|\b0\b/);
+    }
+  });
+
+  it('tabla de escritorio: la celda de precio bruto muestra ALERTA', async () => {
+    renderApp({ route: '/?q=ALR-0002', viewport: 'expanded' });
+    const table = await screen.findByRole('table', { name: 'Productos' });
+    await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(2));
+    const row = within(table).getAllByRole('row')[1] as HTMLElement;
+    expect(within(row).getByRole('img', { name: 'Alerta de precio: requiere autorización' })).toBeInTheDocument();
+  });
+
+  it('AUTORIZACION = SI: pop-up llamativo al abrir, netos "—" y la tarjeta lo vuelve a abrir', async () => {
+    renderApp({ route: '/?ref=ALR-0002' });
+    const dialog = await screen.findByRole('alertdialog', { name: 'REQUIERE AUTORIZACIÓN' });
+    expect(dialog).toHaveTextContent('Precio especial: requiere visto bueno antes de cotizar.');
+    expect(dialog).toHaveTextContent('Condición · GERENCIA');
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    const ok = within(dialog).getByRole('button', { name: 'Entendido, pediré autorización' });
+    expect(ok).toHaveFocus();
+
+    await userEvent.click(ok);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+    const detail = screen.getByRole('complementary', { name: 'Detalle de producto' });
+    const main = detail.querySelector('.price--main') as HTMLElement;
+    expect(within(main).getByRole('img', { name: /Alerta de precio/ })).toBeInTheDocument();
+    for (const label of ['Neto −5%', 'Neto −8%']) {
+      expect(within(detail).getByText(label).parentElement).toHaveTextContent(`${label}—`);
+    }
+
+    await userEvent.click(within(detail).getByRole('button', { name: /Requiere autorización/ }));
+    expect(await screen.findByRole('alertdialog', { name: 'REQUIERE AUTORIZACIÓN' })).toBeInTheDocument();
+  });
+
+  it('sin autorización: diálogo "Precio con condición" con la descripción; Escape lo cierra', async () => {
+    renderApp({ route: '/?ref=ALR-0001' });
+    const dialog = await screen.findByRole('dialog', { name: 'Precio con condición' });
+    expect(dialog).toHaveTextContent('Precio sujeto a cotización con el proveedor.');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Precio con condición' })).not.toBeInTheDocument());
+    // El detalle sigue abierto: Escape cierra solo el pop-up.
+    expect(screen.getByRole('complementary', { name: 'Detalle de producto' })).toBeInTheDocument();
+  });
+
+  it('producto con precio numérico: sin pop-up ni ALERTA', async () => {
+    renderApp({ route: '/?ref=AMK-2210' });
+    const detail = await screen.findByRole('complementary', { name: 'Detalle de producto' });
+    await within(detail).findByRole('heading', { name: 'FERTRAC | AMK-2210' });
+    expect(screen.queryByRole('dialog', { name: 'Precio con condición' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(within(detail).queryByRole('img', { name: /Alerta de precio/ })).not.toBeInTheDocument();
+  });
+
+  it('el pop-up sale al abrir el producto desde la lista', async () => {
+    renderApp({ route: '/?q=ALR-0002' });
+    await waitFor(() => expect(cards()).toHaveLength(1));
+    await userEvent.click((cards()[0] as HTMLElement).querySelector('.card__open') as HTMLElement);
+    expect(await screen.findByRole('alertdialog', { name: 'REQUIERE AUTORIZACIÓN' })).toBeInTheDocument();
+  });
+});

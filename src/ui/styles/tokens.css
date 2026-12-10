@@ -53,6 +53,12 @@
   --stock-none: #a32330;
   --stock-none-soft: #f8d7da;
   --scrim: rgb(31 35 40 / 0.7);
+  /* Alerta de precio (K no numérico): blanco sobre #b42318 = 6,6:1. Penpot: color.alert.* */
+  --alert-bg: #b42318;
+  --alert-fg: #ffffff;
+  --alert-soft: #fff5f4;
+  --alert-strong: #8a1a12;
+  --alert-scrim: rgb(90 10 6 / 0.62);
 
   --radius-sm: 8px;
   --radius-md: 12px;
@@ -110,5 +116,10 @@
   --stock-none: #f28b95;
   --stock-none-soft: #3f151a;
   --scrim: rgb(0 0 0 / 0.7);
+  --alert-bg: #b42318;
+  --alert-fg: #ffffff;
+  --alert-soft: #3a1b19;
+  --alert-strong: #ffb4ab;
+  --alert-scrim: rgb(90 10 6 / 0.62);
   color-scheme: dark;
 }

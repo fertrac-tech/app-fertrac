@@ -1,4 +1,5 @@
 /** Modelo de dominio del catálogo. No depende de React, del navegador ni del backend. */
+import type { PriceAlert } from './priceAlert';
 
 export type Condition = 'NUEVO' | 'PROMO' | 'NORMAL';
 
@@ -73,6 +74,11 @@ export interface Product {
   conditionText?: string | null;
   stock: number;
   prices: ProductPrices;
+  /**
+   * PRECIO BRUTO UNITARIO (K) no numérico, cruzado con la hoja CONDICIONES. null si K es número
+   * o está vacío. Opcional: las copias guardadas antes de este campo no lo traen hasta sincronizar.
+   */
+  priceAlert?: PriceAlert | null;
   promoEnds: string | null;
   photoUrl: string | null;
 }

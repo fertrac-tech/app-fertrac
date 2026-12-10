@@ -132,6 +132,17 @@ function manejarPeticion_(params) {
     }));
   }
 
+  // ── 3b. Condiciones de precio: ?condiciones=1 ──
+  // Hoja CONDICIONES de BASE MOTOR. La app la cruza con PRECIO BRUTO (K) cuando
+  // K trae texto en lugar de número: muestra ALERTA y un pop-up con la
+  // descripción (col. B) y si requiere autorización (col. D = SI).
+  if (params.condiciones) {
+    return jsonRes_(conSesion({
+      ok: true,
+      condiciones: obtenerCondicionesPrecio_()
+    }));
+  }
+
   // ── 4. Actividad de sesión: ?activity=login|heartbeat|end|inactive ──
   // Registra en ACTIVIDAD_USUARIOS cada evento de sesión de la app. El
   // heartbeat se mama con CacheService (1 log por usuario/hora) para no
@@ -406,4 +417,33 @@ function cacheRemoveGrande_(cache, key) {
     }
     cache.removeAll(keys);
   } catch (e) {}
+}
+
+// ── Hoja CONDICIONES (BASE MOTOR) → [{codigo, descripcion, autorizacion}] ──
+// Fila 1 = encabezado. Columnas: A código · B descripción · D AUTORIZACION.
+// Se guarda en CacheService (CONFIG.CONDICIONES_TTL) para no leer la hoja en
+// cada sincronización. Si la hoja no existe devuelve [] (la app muestra la
+// ALERTA igual, sin descripción).
+function obtenerCondicionesPrecio_() {
+  const cache = CacheService.getScriptCache();
+  const KEY = 'condiciones_precio_v1';
+  const enCache = cache.get(KEY);
+  if (enCache) {
+    try { return JSON.parse(enCache); } catch (e) {}
+  }
+  const sh = SpreadsheetApp.openById(CONFIG.ID_BASE_MOTOR).getSheetByName(CONFIG.SHEET_CONDICIONES);
+  if (!sh || sh.getLastRow() < 2) return [];
+  const values = sh.getRange(2, 1, sh.getLastRow() - 1, 4).getDisplayValues();
+  const lista = values
+    .map(function (r) {
+      return {
+        codigo: String(r[0] || '').trim(),
+        descripcion: String(r[1] || '').trim(),
+        autorizacion: String(r[3] || '').trim()
+      };
+    })
+    .filter(function (c) { return c.codigo; });
+  const json = JSON.stringify(lista);
+  if (json.length < 90000) cache.put(KEY, json, CONFIG.CONDICIONES_TTL);
+  return lista;
 }
