@@ -115,6 +115,42 @@ describe('AppsScriptCatalogSource', () => {
     expect(products[0]?.photoUrl).toBe('https://foto-col-b');
   });
 
+  it('pide la hoja CONDICIONES y cruza K no numérico: ALERTA con descripción y autorización, sin netos', async () => {
+    const rowAlert = ['B-2', '', '', 'TURBO', '', '', '', '', 'ORIGINAL', '', 'gerencia', 0, '#VALUE!', '', '', '', '', '', 2, '', '', ''];
+    const fetchFn = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = String(init?.body);
+      if (body.includes('"condiciones":"1"')) return json({ ok: true, condiciones: [{ codigo: 'GERENCIA', descripcion: 'Requiere visto bueno', autorizacion: 'SI' }] });
+      if (body.includes('"fotos":"1"')) return json({ ok: true, fotos: {} });
+      return json({ data: [header, rowA, rowAlert] });
+    });
+    const products = await new AppsScriptCatalogSource(makeClient(fetchFn)).fetchAll();
+    expect(fetchFn.mock.calls.some((call) => sent(call).condiciones === '1')).toBe(true);
+    expect(products[0]?.priceAlert).toBeNull();
+    expect(products[1]?.priceAlert).toEqual({ code: 'gerencia', description: 'Requiere visto bueno', requiresAuthorization: true });
+    expect(products[1]?.prices).toMatchObject({ gross: null, net5: null, net8: null });
+  });
+
+  it('si falla CONDICIONES, el catálogo carga y la ALERTA sale sin descripción', async () => {
+    const rowAlert = ['B-2', '', '', 'TURBO', '', '', '', '', 'ORIGINAL', '', 'GERENCIA', '', '', '', '', '', '', '', 2, '', '', ''];
+    const fetchFn: typeof fetch = async (_url, init) => {
+      const body = String((init as RequestInit).body);
+      if (body.includes('"condiciones":"1"')) return json({ error: 'error_interno' }, 500);
+      if (body.includes('"fotos":"1"')) return json({ ok: true, fotos: {} });
+      return json({ data: [header, rowAlert] });
+    };
+    const products = await new AppsScriptCatalogSource(makeClient(fetchFn)).fetchAll();
+    expect(products).toHaveLength(1);
+    expect(products[0]?.priceAlert).toEqual({ code: 'GERENCIA', description: null, requiresAuthorization: false });
+  });
+
+  it('backend sin la consulta de CONDICIONES (responde el catálogo): no rompe y no inventa condiciones', async () => {
+    const rowAlert = ['B-2', '', '', 'TURBO', '', '', '', '', 'ORIGINAL', '', 'CONSULTAR', '', '', '', '', '', '', '', 2, '', '', ''];
+    const fetchFn: typeof fetch = async (_url, init) =>
+      String((init as RequestInit).body).includes('"fotos":"1"') ? json({ ok: true, fotos: {} }) : json({ data: [header, rowAlert] });
+    const products = await new AppsScriptCatalogSource(makeClient(fetchFn)).fetchAll();
+    expect(products[0]?.priceAlert).toEqual({ code: 'CONSULTAR', description: null, requiresAuthorization: false });
+  });
+
   it('propaga el rechazo de acceso del catálogo', async () => {
     const source = new AppsScriptCatalogSource(makeClient(async () => json({ error: 'dispositivo_pendiente' })));
     await expect(source.fetchAll()).rejects.toBeInstanceOf(AccessDeniedError);

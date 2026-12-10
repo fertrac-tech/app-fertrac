@@ -19,6 +19,17 @@ describe('shareText', () => {
   it('usa el alias del favorito como nombre si lo hay', () => {
     expect(shareText(makeProduct({ ref: 'P1', name: 'ORIGINAL' }), 'Mi alias')).toMatch(/^\*Mi alias\*/);
   });
+  it('con ALERTA de precio (K no numérico) no comparte precio ni el código de la condición', () => {
+    const p = makeProduct({
+      ref: 'ALR-0002',
+      prices: { gross: null, net5: null, net8: null, promo: null },
+      priceAlert: { code: 'GERENCIA', description: 'Requiere visto bueno', requiresAuthorization: true },
+    });
+    const text = shareText(p);
+    expect(text).not.toContain('Precio');
+    expect(text).not.toContain('GERENCIA');
+    expect(text).not.toContain('ALERTA');
+  });
   it('omite el precio cuando no hay valor', () => {
     expect(shareText(makeProduct({ ref: 'P1', prices: { gross: null, net5: null, net8: null, promo: null } }))).not.toContain('Precio');
   });

@@ -1,0 +1,203 @@
+/* Alerta de precio (K no numérico). Colores en tokens.css (--alert-*), 1:1 con Penpot color.alert.*. */
+
+.price-alert {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--alert-bg);
+  color: var(--alert-fg);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.price-alert--large {
+  padding: 5px 14px;
+  font-size: 15px;
+}
+
+.palert-backdrop {
+  position: fixed;
+  z-index: 70;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 22px;
+  background: var(--scrim);
+}
+.palert-backdrop--auth {
+  background: var(--alert-scrim);
+}
+.palert {
+  width: 100%;
+  max-width: 400px;
+  max-height: 100%;
+  overflow-y: auto;
+  border-radius: 24px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.3);
+}
+.palert--auth {
+  box-shadow: 0 0 0 3px var(--alert-bg), 0 24px 60px rgb(0 0 0 / 0.35);
+}
+.palert__band {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 20px 20px;
+  background: var(--alert-bg);
+  color: var(--alert-fg);
+  text-align: center;
+}
+.palert__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 22px 22px;
+}
+.palert--auth .palert__body {
+  padding-top: 20px;
+  gap: 14px;
+}
+.palert__head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: center;
+}
+.palert__badge {
+  display: flex;
+  align-self: center;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--brand-primary-soft);
+  color: var(--brand-primary-strong);
+}
+.palert--auth .palert__badge {
+  width: 60px;
+  height: 60px;
+  background: #fff;
+  color: var(--alert-bg);
+}
+.palert__badge--pulse {
+  animation: palert-pulse 1.6s ease-out infinite;
+}
+@keyframes palert-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(255 255 255 / 0.6); }
+  70% { box-shadow: 0 0 0 14px rgb(255 255 255 / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(255 255 255 / 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .palert__badge--pulse { animation: none; }
+}
+.palert__title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+}
+.palert--auth .palert__title {
+  font-size: 23px;
+  letter-spacing: 0.02em;
+}
+.palert__sub {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.palert--auth .palert__band .palert__sub {
+  color: var(--alert-fg);
+  opacity: 0.92;
+}
+.palert__condition {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--bg-app);
+}
+.palert--auth .palert__condition {
+  background: var(--alert-soft);
+}
+.palert__code {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.palert--auth .palert__code,
+.palert__warn {
+  color: var(--alert-strong);
+}
+.palert__desc {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.palert__warn {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.palert__btn {
+  min-height: 48px;
+  padding: 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--action-bg);
+  color: var(--action-fg);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.palert--auth .palert__btn {
+  background: var(--alert-bg);
+  color: var(--alert-fg);
+}
+.palert__btn:focus-visible {
+  outline: 3px solid var(--brand-ui);
+  outline-offset: 2px;
+}
+
+/* Dentro de la tarjeta de precios del detalle (`.price span` la volvería bloque y gris). */
+.price strong .price-alert {
+  display: inline-flex;
+  margin: 0;
+  color: var(--alert-fg);
+  font-size: 15px;
+  font-weight: 800;
+}
+.price--main:has(.price-alert) {
+  background: var(--alert-soft);
+}
+/* Tarjeta "Condición de precio": ancho completo, abre de nuevo el pop-up. */
+.price--alert {
+  grid-column: 1 / -1;
+  width: 100%;
+  border: 0;
+  border-left: 4px solid var(--alert-bg);
+  background: var(--alert-soft);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.price--alert span {
+  color: var(--alert-strong);
+  font-weight: 700;
+}
+.price--alert:focus-visible {
+  outline: 3px solid var(--brand-ui);
+  outline-offset: 2px;
+}

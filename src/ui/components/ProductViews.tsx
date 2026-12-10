@@ -1,7 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { pageWindow, type PageInfo } from '@/domain/pagination';
 import { conditionLabel, priorityTier, type Product } from '@/domain/product';
-import { formatCount, formatPrice } from '@/domain/text';
+import { formatCount } from '@/domain/text';
+import { GrossPrice } from './PriceAlert';
 import { ConditionPill, FavButton, Icon, Logo, StockPill, Thumb } from './primitives';
 
 export interface ProductItem {
@@ -45,7 +46,7 @@ export function ProductCards({ items, selectedRef, isFavorite, onOpen, onFavorit
                   </span>
                 </button>
                 <div className="card__side">
-                  <span className="card__price">{formatPrice(product.prices.gross)}</span>
+                  <span className="card__price"><GrossPrice product={product} /></span>
                   <span className="card__inv">
                     <StockPill stock={product.stock} />
                     <FavButton active={favorite} label={favLabel(favorite, product.name)} onClick={() => onFavorite(product.ref)} />
@@ -101,7 +102,7 @@ export function ProductTable({ items, selectedRef, isFavorite, onOpen, onFavorit
               <span role="cell" className="row__inv">
                 <StockPill stock={product.stock} />
               </span>
-              <span role="cell" className="row__price">{formatPrice(product.prices.gross)}</span>
+              <span role="cell" className="row__price"><GrossPrice product={product} /></span>
               <span role="cell">
                 <FavButton active={favorite} label={favLabel(favorite, product.name)} onClick={() => onFavorite(product.ref)} />
               </span>

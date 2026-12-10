@@ -23,6 +23,8 @@ const CONFIG = {
   SHEET_LOG:        "Log App",
   SHEET_DISPOSITIVOS: "DISPOSITIVOS",
   SHEET_ALERTAS:      "ALERTAS_DISPOSITIVOS",   // alertas de uso compartido (gs/Seguridad.gs)
+  SHEET_CONDICIONES:  "CONDICIONES",            // BASE MOTOR: A código · B descripción · D AUTORIZACION (alerta de precio)
+  CONDICIONES_TTL:    600,                      // segundos de caché de la hoja CONDICIONES
 
   // ── Log de errores (Log App) ──
   LOG_TTL_DEDUPE:   3600,   // segundos: no repetir el mismo error (módulo+mensaje) en la hoja

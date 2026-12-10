@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { COL, parseCondition, parseConditionText, parseNumber, parsePromoColor, photoUrlFrom, rowsToProducts, rowToProduct } from './mapper';
+import { buildPriceConditions } from '@/domain/priceAlert';
+import { COL, parseCondition, parseConditionText, parseNumber, parsePromoColor, photoUrlFrom, rowsToPriceConditions, rowsToProducts, rowToProduct } from './mapper';
 
 function row(values: Partial<Record<keyof typeof COL, unknown>>): unknown[] {
   const r: unknown[] = Array.from({ length: 22 }, () => '');
@@ -111,5 +112,54 @@ describe('rowsToProducts', () => {
   it('omite encabezados, filas vacías y referencias duplicadas', () => {
     const data = [row({ REF: 'REFERENCIA' }), row({ REF: 'A-1' }), row({}), row({ REF: 'A-1' }), row({ REF: 'B-2' })];
     expect(rowsToProducts(data).map((p) => p.ref)).toEqual(['A-1', 'B-2']);
+  });
+});
+
+describe('alerta de precio (K no numérico)', () => {
+  const conditions = buildPriceConditions(
+    rowsToPriceConditions([
+      { codigo: 'CONSULTAR', descripcion: 'Precio sujeto a cotización', autorizacion: 'NO' },
+      { codigo: 'GERENCIA', descripcion: 'Requiere visto bueno', autorizacion: 'SI' },
+      { codigo: '', descripcion: 'sin código', autorizacion: 'SI' },
+      'basura',
+    ]),
+  );
+
+  it('K numérico: sin alerta', () => {
+    expect(rowToProduct(row({ REF: 'X-1', PRECIO_BRUTO: 412000 }), {}, conditions)?.priceAlert).toBeNull();
+  });
+
+  it('K numérico escrito como texto ("$ 412.000", "1.280.000,50"): sin alerta', () => {
+    expect(rowToProduct(row({ REF: 'X-1', PRECIO_BRUTO: '$ 412.000' }), {}, conditions)?.priceAlert).toBeNull();
+    expect(rowToProduct(row({ REF: 'X-1', PRECIO_BRUTO: '1.280.000,50' }), {}, conditions)?.prices.gross).toBe(1280000.5);
+  });
+
+  it('sin hoja CONDICIONES (parámetro omitido): alerta igual, sin descripción', () => {
+    expect(rowToProduct(row({ REF: 'X-1', PRECIO_BRUTO: 'CONSULTAR' }))?.priceAlert).toEqual({ code: 'CONSULTAR', description: null, requiresAuthorization: false });
+  });
+
+  it('K vacío: sin alerta', () => {
+    expect(rowToProduct(row({ REF: 'X-1', PRECIO_BRUTO: '' }), {}, conditions)?.priceAlert).toBeNull();
+  });
+
+  it('K con texto: cruza con CONDICIONES y oculta los netos', () => {
+    const p = rowToProduct(row({ REF: 'X-1', PRECIO_BRUTO: 'gerencia', NETO_5: 0, NETO_8: '#VALUE!' }), {}, conditions);
+    expect(p?.priceAlert).toEqual({ code: 'gerencia', description: 'Requiere visto bueno', requiresAuthorization: true });
+    expect(p?.prices).toMatchObject({ gross: null, net5: null, net8: null });
+  });
+
+  it('K con texto que no está en CONDICIONES: alerta sin descripción', () => {
+    expect(rowToProduct(row({ REF: 'X-1', PRECIO_BRUTO: 'OTRO' }), {}, conditions)?.priceAlert).toEqual({
+      code: 'OTRO',
+      description: null,
+      requiresAuthorization: false,
+    });
+  });
+
+  it('rowsToPriceConditions descarta entradas sin código o inválidas', () => {
+    expect(rowsToPriceConditions(null)).toEqual([]);
+    expect(rowsToPriceConditions([{ codigo: ' A ', descripcion: 'x', autorizacion: 'Sí' }])).toEqual([
+      { code: 'A', description: 'x', requiresAuthorization: true },
+    ]);
   });
 });

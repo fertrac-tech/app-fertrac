@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { nativeMedia } from '@/adapters/device/nativeMedia';
@@ -13,6 +13,7 @@ import { Watermark } from './Watermark';
 import { ZoomableImage, isZoomed } from './ZoomableImage';
 import { useContainer } from '../context';
 import { LoadingEngine } from './EngineLoader';
+import { GrossPrice, PriceAlertDialog } from './PriceAlert';
 
 interface Props {
   product: Product | undefined;
@@ -171,7 +172,7 @@ function PhotoDialog({ url, alt, fileName, product, onClose }: { url: string; al
           <strong id={titleId} className="lightbox__title">{product.name}</strong>
         </div>
         <div className="lightbox__meta">
-          <span className="lightbox__price">{formatPrice(product.prices.gross)}</span>
+          <span className="lightbox__price"><GrossPrice product={product} /></span>
           <StockPill stock={product.stock} />
         </div>
         <button
@@ -198,6 +199,9 @@ function PhotoDialog({ url, alt, fileName, product, onClose }: { url: string; al
  */
 export function ProductDetail({ product, loading, alias, favorite, dismiss, onDismiss, onFavorite, overlay }: Props) {
   const [zoom, setZoom] = useState(false);
+  // Pop-up de alerta de precio: se muestra una vez cada vez que se abre un producto con K no numérico.
+  const [alertFor, setAlertFor] = useState<string | null>(null);
+  const closeAlert = useCallback(() => setAlertFor(null), []);
   const [share, setShare] = useState<{ busy: boolean; notice: string | null }>({ busy: false, notice: null });
   // Foto para compartir, preparada al abrir el detalle (undefined = aún descargando).
   const sharePhoto = useRef<{ ref: string; file: File | null | undefined }>({ ref: '', file: undefined });
@@ -211,6 +215,7 @@ export function ProductDetail({ product, loading, alias, favorite, dismiss, onDi
   useEffect(() => {
     setZoom(false);
     setShare({ busy: false, notice: null });
+    setAlertFor(product?.priceAlert ? product.ref : null);
     if (!product) return;
     const slot = { ref: product.ref, file: undefined as File | null | undefined };
     sharePhoto.current = slot;
@@ -307,7 +312,7 @@ export function ProductDetail({ product, loading, alias, favorite, dismiss, onDi
               <div className="prices">
                 <div className="price price--main">
                   <span>Precio bruto</span>
-                  <strong>{formatPrice(product.prices.gross)}</strong>
+                  <strong><GrossPrice product={product} large /></strong>
                 </div>
                 <div className="price">
                   <span>Neto −5%</span>
@@ -321,6 +326,12 @@ export function ProductDetail({ product, loading, alias, favorite, dismiss, onDi
                   <span>Precio promo</span>
                   <strong>{formatPrice(product.prices.promo)}</strong>
                 </div>
+                {product.priceAlert && (
+                  <button type="button" className="price price--alert" onClick={() => setAlertFor(product.ref)}>
+                    <span>{product.priceAlert.requiresAuthorization ? 'Requiere autorización' : 'Condición de precio'}</span>
+                    <strong>{product.priceAlert.description ?? product.priceAlert.code}</strong>
+                  </button>
+                )}
                 {product.conditionText && (
                   <div className="price price--condition" data-color={product.promoColor ?? undefined}>
                     <span>Condición</span>
@@ -351,6 +362,9 @@ export function ProductDetail({ product, loading, alias, favorite, dismiss, onDi
               </dl>
             </div>
           </div>
+          {alertFor === product.ref && product.priceAlert && (
+            <PriceAlertDialog product={product} alert={product.priceAlert} onClose={closeAlert} />
+          )}
           {zoom && product.photoUrl && (
             <PhotoDialog
               url={product.photoUrl}
