@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CatalogIndex, compareProducts, sortCatalog, type CatalogFilters } from './catalogQuery';
+import { CatalogIndex, compareProducts, scoreReference, sortCatalog, type CatalogFilters } from './catalogQuery';
 import { makeProduct } from './testing';
 
 const catalog = [
@@ -46,8 +46,8 @@ describe('CatalogIndex.query', () => {
     expect(page.items[0]?.ref).toBe('NVO-0000'); // "ABRAZADERA NUEVA SIN STOCK"
   });
 
-  it('la búsqueda conserva el orden alfabético', () => {
-    const names = index.query({ text: 'a' }).items.map((p) => p.name);
+  it('sin coincidencia en la referencia, la búsqueda conserva el orden alfabético', () => {
+    const names = index.query({ text: 'original' }).items.map((p) => p.name);
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base', numeric: true })));
   });
 
@@ -100,6 +100,40 @@ describe('CatalogIndex.query', () => {
     expect(facets.brand).toEqual(['FERTRAC', 'IMPORTADO', 'ORIGINAL']);
     expect(facets.line).toEqual(['FRENOS', 'SUSPENSION']);
     expect(facets.condition).toEqual(['NUEVO', 'PROMO', 'NO TIENE']);
+  });
+});
+
+describe('orden por porcentaje de acierto en la referencia', () => {
+  const refsCatalog = [
+    makeProduct({ ref: 'ZZZ-12', name: 'A PRIMERO ALFABÉTICO' }),
+    makeProduct({ ref: '1234-AB', name: 'B PRODUCTO' }),
+    makeProduct({ ref: '1234', name: 'Z REFERENCIA EXACTA' }),
+    makeProduct({ ref: 'XX-1234', name: 'C PRODUCTO' }),
+    makeProduct({ ref: 'ALT-01', name: 'D CON ALTERNO', alternates: '1234' }),
+    makeProduct({ ref: 'OTRA-99', name: 'E NOMBRE 1234' }),
+  ];
+  const idx = new CatalogIndex(refsCatalog);
+
+  it('calcula el % sobre la referencia sin separadores', () => {
+    expect(scoreReference({ ref: 'AMK-2210', alternates: '' }, 'amk-2210').percent).toBe(100);
+    expect(scoreReference({ ref: 'AMK-2210', alternates: '' }, 'amk 2210').percent).toBe(100);
+    expect(scoreReference({ ref: 'AMK-2210', alternates: '' }, '2210').percent).toBe(57);
+    expect(scoreReference({ ref: 'AMK-2210', alternates: '85-1021' }, '851021').percent).toBe(100);
+    expect(scoreReference({ ref: 'AMK-2210', alternates: '' }, 'cabina').percent).toBe(0);
+  });
+
+  it('ordena de mayor a menor acierto; empates: principal, luego "empieza por", luego alfabético', () => {
+    expect(refs(idx.query({ text: '1234' }).items)).toEqual([
+      '1234', // 100 % principal
+      'ALT-01', // 100 % en alterno
+      '1234-AB', // 67 %, empieza por
+      'XX-1234', // 67 %
+      'OTRA-99', // 0 %: solo por nombre, al final ("ZZZ-12" no contiene "1234")
+    ]);
+  });
+
+  it('sin texto mantiene el orden alfabético', () => {
+    expect(refs(idx.query().items)[0]).toBe('ZZZ-12');
   });
 });
 

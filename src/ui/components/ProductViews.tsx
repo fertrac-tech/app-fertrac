@@ -39,10 +39,10 @@ export function ProductCards({ items, selectedRef, isFavorite, onOpen, onFavorit
                   <Thumb url={product.photoUrl} />
                   <span className="card__info">
                     <ConditionPill condition={product.condition} promoColor={product.promoColor} />
-                    <span className="card__name">{alias || product.name}</span>
                     <span className="card__sub">
                       {product.ref} · {alias ? product.name : product.brand}
                     </span>
+                    <span className="card__name">{alias || product.name}</span>
                   </span>
                 </button>
                 <div className="card__side">

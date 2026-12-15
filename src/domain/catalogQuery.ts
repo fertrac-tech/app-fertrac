@@ -72,6 +72,58 @@ function matchesFilter(product: Product, key: FilterKey, values: ReadonlySet<str
 interface IndexedProduct {
   product: Product;
   haystack: string;
+  /** Referencia principal (posición 0) y alternos, compactados (solo letras y dígitos). */
+  codes: string[];
+}
+
+/** Compacta un código para compararlo sin separadores: "AMK-2210" → "amk2210". */
+function compactCode(value: string): string {
+  return normalize(value).replace(/[^a-z0-9]/g, '');
+}
+
+function referenceCodes(product: Pick<Product, 'ref' | 'alternates'>): string[] {
+  const alternates = (product.alternates ?? '').split(/[,;/|\s]+/).map(compactCode);
+  return [compactCode(product.ref), ...alternates].filter(Boolean);
+}
+
+export interface ReferenceMatch {
+  /** Porcentaje de acierto 0–100: qué parte de la referencia cubre lo buscado. */
+  percent: number;
+  /** La coincidencia fue con la referencia principal (no con un alterno). */
+  principal: boolean;
+  /** La referencia empieza por lo buscado. */
+  prefix: boolean;
+}
+
+const NO_MATCH: ReferenceMatch = { percent: 0, principal: false, prefix: false };
+
+/**
+ * Porcentaje de acierto de la búsqueda contra la referencia y sus alternos: longitud de lo buscado
+ * sobre la longitud de la referencia que lo contiene, sin separadores. "AMK-2210" → 100 %,
+ * "2210" sobre "AMK-2210" → 57 %. Se evalúa la búsqueda completa y cada palabra; gana la mejor.
+ */
+function scoreCodes(codes: readonly string[], text: string | undefined): ReferenceMatch {
+  const tokens = searchTokens(text);
+  const candidates = [...new Set([compactCode(text ?? ''), ...tokens.map(compactCode)])].filter(Boolean);
+  let best = NO_MATCH;
+  codes.forEach((code, i) => {
+    for (const term of candidates) {
+      const at = code.indexOf(term);
+      if (at < 0) continue;
+      const match = { percent: Math.round((term.length / code.length) * 100), principal: i === 0, prefix: at === 0 };
+      if (compareMatch(match, best) < 0) best = match;
+    }
+  });
+  return best;
+}
+
+export function scoreReference(product: Pick<Product, 'ref' | 'alternates'>, text: string | undefined): ReferenceMatch {
+  return scoreCodes(referenceCodes(product), text);
+}
+
+/** Mayor porcentaje primero; a igual porcentaje, referencia principal y luego "empieza por". */
+function compareMatch(a: ReferenceMatch, b: ReferenceMatch): number {
+  return b.percent - a.percent || Number(b.principal) - Number(a.principal) || Number(b.prefix) - Number(a.prefix);
 }
 
 /**
@@ -88,6 +140,7 @@ export class CatalogIndex {
       haystack: normalize(
         [product.ref, product.name, product.brand, product.alternates, product.application].join(' '),
       ),
+      codes: referenceCodes(product),
     }));
     this.byRef = new Map(this.entries.map((e) => [e.product.ref, e.product]));
   }
@@ -110,12 +163,16 @@ export class CatalogIndex {
     const tokens = searchTokens(query.text);
     const filters = activeFilters(query.filters);
 
-    const matches: Product[] = [];
-    for (const { product, haystack } of this.entries) {
+    const found: { product: Product; match: ReferenceMatch }[] = [];
+    for (const { product, haystack, codes } of this.entries) {
       if (!tokens.every((t) => haystack.includes(t))) continue;
       if (!filters.every(([key, values]) => matchesFilter(product, key, values))) continue;
-      matches.push(product);
+      found.push({ product, match: tokens.length ? scoreCodes(codes, query.text) : NO_MATCH });
     }
+    // Con texto: mayor % de acierto en la referencia primero. `sort` es estable, así que los empates
+    // (y los que solo coinciden por nombre/marca/aplicación, 0 %) conservan el orden alfabético.
+    if (tokens.length) found.sort((a, b) => compareMatch(a.match, b.match));
+    const matches = found.map((f) => f.product);
 
     const info = paginate(matches.length, query.page ?? 1, query.pageSize ?? PAGE_SIZE);
     return { ...info, items: matches.slice(info.offset, info.offset + info.pageSize) };
