@@ -7,13 +7,13 @@
 
 export const SEARCH_SHORTCUT_ATTR = 'data-search-shortcut';
 /** Valor para `aria-keyshortcuts` (lectores de pantalla). */
-export const SEARCH_SHORTCUT_ARIA = 'Control+B Meta+B';
+export const SEARCH_SHORTCUT_ARIA = 'Control+F Meta+F';
 
 type KeyLike = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>;
 
-/** Ctrl + B o ⌘ + B, sin Shift ni Alt (Ctrl + Shift + B queda libre para el navegador). */
+/** Ctrl + F o ⌘ + F, sin Shift ni Alt (Ctrl + Shift + F queda libre para el navegador). */
 export function isSearchShortcut(event: KeyLike): boolean {
-  return (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'b';
+  return (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'f';
 }
 
 /** Con una hoja u otra capa modal abierta el atajo no actúa: el foco debe quedarse en ella. */
