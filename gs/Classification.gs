@@ -78,40 +78,48 @@ function _aplicarClasificacion_(filaInicioClasif) {
   const COL_SUBCATEGORIA = 6; // F
   const COL_TIPO         = 7; // G
 
-  const ss       = SpreadsheetApp.openById(CONFIG.ID_BASE_MOTOR);
-  const shMotor  = ss.getSheetByName(CONFIG.SHEET_MOTOR);
-  const shClasif = ss.getSheetByName(CONFIG.SHEET_CLASIF);
+  const ss           = SpreadsheetApp.openById(CONFIG.ID_BASE_MOTOR);
+  const ssCategorias = SpreadsheetApp.openById(CONFIG.ID_CATEGORIAS);
+  const shMotor      = ss.getSheetByName(CONFIG.SHEET_MOTOR);
+  const shClasif     = ssCategorias.getSheetByName(CONFIG.SHEET_CATEGORIAS);
 
   if (!shMotor)  { console.warn("⚠️ No existe la hoja " + CONFIG.SHEET_MOTOR + " — abortando"); return false; }
-  if (!shClasif) { console.warn("⚠️ No existe la hoja " + CONFIG.SHEET_CLASIF + " — abortando"); return false; }
+  if (!shClasif) { console.warn("⚠️ No existe la hoja " + CONFIG.SHEET_CATEGORIAS + " en ID_CATEGORIAS — abortando"); return false; }
 
-  const filaIniClasif = filaInicioClasif || 2;
+  const filaIniClasif = filaInicioClasif || CONFIG.CATEGORIA_DATA_ROW || 2;
   const lastRowClasif = shClasif.getLastRow();
   if (lastRowClasif < filaIniClasif) {
-    console.warn("⚠️ No hay filas desde la fila " + filaIniClasif + " en " + CONFIG.SHEET_CLASIF + " — abortando");
+    console.warn("⚠️ No hay filas desde la fila " + filaIniClasif + " en " + CONFIG.SHEET_CATEGORIAS + " — abortando");
     return false;
   }
 
   const headersClasif = shClasif.getRange(1, 1, 1, Math.max(6, shClasif.getLastColumn())).getDisplayValues()[0];
   console.log("🔎 Encabezados CLASIFICACION:", JSON.stringify(headersClasif));
 
-  const clasifData = shClasif.getRange(filaIniClasif, 1, lastRowClasif - filaIniClasif + 1, 5).getDisplayValues();
+  const maxColClasif = Math.max(
+    CONFIG.CATEGORIA_COL_REF,
+    CONFIG.CATEGORIA_COL_MARCA,
+    CONFIG.CATEGORIA_COL_CATEGORIA,
+    CONFIG.CATEGORIA_COL_SUBCATEGORIA,
+    CONFIG.CATEGORIA_COL_TIPO
+  );
+  const clasifData = shClasif.getRange(filaIniClasif, 1, lastRowClasif - filaIniClasif + 1, maxColClasif).getDisplayValues();
   const mapaClasif = new Map();
   for (let i = 0; i < clasifData.length; i++) {
     const row = clasifData[i];
-    const ref = String(row[0] || "").trim().toUpperCase();
+    const ref = String(row[CONFIG.CATEGORIA_COL_REF - 1] || "").trim().toUpperCase();
     if (!ref) continue;
     mapaClasif.set(ref, {
-      refOriginal:  row[0],
+      refOriginal:  row[CONFIG.CATEGORIA_COL_REF - 1],
       fila:         filaIniClasif + i,
-      marca:        row[1],
-      categoria:    row[2],
-      subcategoria: row[3],
-      tipo:         row[4]
+      marca:        row[CONFIG.CATEGORIA_COL_MARCA - 1],
+      categoria:    row[CONFIG.CATEGORIA_COL_CATEGORIA - 1],
+      subcategoria: row[CONFIG.CATEGORIA_COL_SUBCATEGORIA - 1],
+      tipo:         row[CONFIG.CATEGORIA_COL_TIPO - 1]
     });
   }
 
-  if (mapaClasif.size === 0) { console.warn("⚠️ Sin referencias válidas en " + CONFIG.SHEET_CLASIF + " — abortando"); return false; }
+  if (mapaClasif.size === 0) { console.warn("⚠️ Sin referencias válidas en " + CONFIG.SHEET_CATEGORIAS + " — abortando"); return false; }
 
   const lastRowMotor   = shMotor.getLastRow();
   const totalRowsMotor = lastRowMotor - MOTOR_DATA_ROW + 1;

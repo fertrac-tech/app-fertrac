@@ -1,13 +1,14 @@
 {
   "name": "fertrac-lista-precios-android",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "Contenedor Android (Capacitor) de la Lista de Precios Fertrac v2. Carga https://app.fertrac.com/",
   "scripts": {
     "add:android": "npx cap add android && node scripts/set-version.js",
     "sync": "npx cap sync android && node scripts/set-version.js",
     "open": "npx cap open android",
-    "build:release": "npx cap sync android && node scripts/set-version.js && cd android && gradlew.bat assembleRelease"
+    "build:release": "npx cap sync android && node scripts/set-version.js && cd android && gradlew.bat clean assembleRelease",
+    "build:aab": "npx cap sync android && node scripts/set-version.js && cd android && gradlew.bat clean bundleRelease"
   },
   "dependencies": {
     "@capacitor-community/media": "^9.1.0",
@@ -22,7 +23,7 @@
     "@capacitor/cli": "^8.0.0"
   },
   "appVersion": {
-    "versionCode": 4,
-    "versionName": "2.0.0"
+    "versionCode": 5,
+    "versionName": "2.0.1"
   }
 }

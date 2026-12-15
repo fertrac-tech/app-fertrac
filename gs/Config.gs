@@ -9,6 +9,7 @@ const CONFIG = {
   // ── Spreadsheets ──
   ID_BASE_MOTOR:    "14r84ELwmkS5CDWM5dig9ceo9vVs7elKBsSK_SMtFEBs",
   ID_LISTA_PRECIOS: "1oR30UtG0ZBqOzc8_lXN2XmFz6V32S9hvpI5xh1sHGps",
+  ID_CATEGORIAS: "1n7XLvqxtZX7RV675469BXR6rdmg0VarcC3woU0WX5oA",
 
   // ── Nombres de hojas ──
   SHEET_MOTOR:      "Hoja2",
@@ -17,6 +18,7 @@ const CONFIG = {
   SHEET_CACHE:      "CACHE_",
   SHEET_USERS:      "USUARIOS AUTORIZADOS",
   SHEET_CLASIF:     "CLASIFICACION FINAL CATALOGO",
+  SHEET_CATEGORIAS: "Categorias",
   SHEET_CONFLICTOS: "CONFLICTOS CLASIFICACION",
   SHEET_PENDIENTES: "PENDIENTES SIN HOJA2",
   SHEET_ACTIVIDAD:  "ACTIVIDAD_USUARIOS",
@@ -35,7 +37,7 @@ const CONFIG = {
   REPORTE_HORA:            6,      // hora diaria del reporte
 
   // ── LISTA DE PRECIOS (origen) ──
-  LISTA_DATA_ROW:   9,
+  LISTA_DATA_ROW:   17, //Lugar de los titulos +1 
   LISTA_COL_REF:    4,
   LISTA_COL_ALT:    5,
   LISTA_COL_PROD:   6,
@@ -51,6 +53,14 @@ const CONFIG = {
   MOTOR_COL_PROMO:  14,
   MOTOR_COL_INV:    19,
   MOTOR_TOTAL_COLS: 25,
+
+  // ── Categorias (Origen) ──
+  CATEGORIA_DATA_ROW:   2,  
+  CATEGORIA_COL_REF:    1,
+  CATEGORIA_COL_MARCA:   2,
+  CATEGORIA_COL_CATEGORIA: 3,
+  CATEGORIA_COL_SUBCATEGORIA:  4,
+  CATEGORIA_COL_TIPO:    5,
 
   // ── Proceso de fotos ──
   FOLDER_ID:         "1V2msCWZvWPOb7xPwh6Sd3MG75A1hhlQe",
@@ -69,11 +79,13 @@ const CONFIG = {
   OAUTH_CLIENT_IDS: [
     "13363096447-a96qshpi1rg9ahoc72t9e04p0nqp000a.apps.googleusercontent.com"
   ],
+
+
   // TRANSICIÓN: access tokens de clientes en caché (frontend anterior).
   // azp/aud aceptados: cliente web + el azp de la APK (copiarlo de la columna AZP
   // de DISPOSITIVOS, filas CANAL = APP). Apagar ACEPTAR_ACCESS_TOKEN_LEGADO
   // ~1 semana después de publicar el nuevo frontend.
-  ACEPTAR_ACCESS_TOKEN_LEGADO: true,
+  ACEPTAR_ACCESS_TOKEN_LEGADO: false,
   OAUTH_AZP_LEGADO: [
     "13363096447-a96qshpi1rg9ahoc72t9e04p0nqp000a.apps.googleusercontent.com"
   ],
@@ -88,7 +100,7 @@ const CONFIG = {
     VENTANA_MIN: 60,              // ventana de observación por device_id
     MAX_SESIONES_VENTANA: 6,      // inicios de sesión permitidos en la ventana
     REENVIO_HORAS: 6,             // no repetir la misma alerta antes de este plazo
-    AUTO_BLOQUEAR: false          // true = marca el dispositivo BLOQUEADO al alertar
+    AUTO_BLOQUEAR: true          // true = marca el dispositivo BLOQUEADO al alertar
   },
 
   // ── Play Integrity para la APK (SEC-02.3) — APAGADO ──
@@ -105,16 +117,18 @@ const CONFIG = {
   // ── Lista blanca USUARIO + DISPOSITIVO + CANAL (gs/Autorizacion.gs) ──
   // false = OBSERVACIÓN: registra y calcula el veredicto (Log App), no bloquea.
   // true  = CUMPLIMIENTO: bloquea según usuario, canal y dispositivo.
-  ENFORCE_DISPOSITIVOS:       false,
+  ENFORCE_DISPOSITIVOS:       true,
   CANAL_POR_DEFECTO:          "APP",                 // usuarios con CANAL vacío en USUARIOS AUTORIZADOS
   MAX_DISPOSITIVOS_POR_CANAL: { APP: 2, WEB: 2 },    // aprobados por usuario y canal (PWA = WEB)
   MAX_PENDIENTES_POR_USUARIO: 3,
+
   // Cuenta @fertrac.com verificada que no está en USUARIOS AUTORIZADOS → se agrega como PENDIENTE
   // (con su dispositivo) y se avisa al aprobador. false = solo "Cuenta sin acceso".
   SOLICITUD_ACCESO_AUTOMATICA: true,
   BLOQUEAR_WEB_ANDROID:       true,                  // celular Android por navegador/PWA → solo la APK                     // evita llenar la hoja/correo con IDs nuevos
   APROBADORES_DISPOSITIVOS:   ["data_science@fertrac.com","ctorres@fertrac.com"],
   LOGO_URL:                   "https://app.fertrac.com/logo3.png",   // logo del correo de aprobación
+  
   // Cliente OAuth emisor (azp) esperado por canal. Vacío = no se verifica.
   // Se llena con los valores reales de la columna AZP tras la observación.
   AZP_POR_CANAL:              { APP: [], WEB: [] },

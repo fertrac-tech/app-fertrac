@@ -211,4 +211,20 @@ describe('GoogleAuthProvider (APK Android)', () => {
     const none = provider({ native: { initialize: vi.fn(), signIn: vi.fn(), refresh: async () => ({ accessToken: 'solo-access' }) } });
     expect(await none.auth.refresh(current)).toBeNull();
   });
+
+  it('inicializa el plugin antes de signOut y refresh en un arranque en frío (evita NPE nativo)', async () => {
+    const order: string[] = [];
+    const native: NativeGoogleAuthPlugin = {
+      initialize: vi.fn(() => { order.push('initialize'); }),
+      signIn: vi.fn(),
+      refresh: vi.fn(async () => { order.push('refresh'); return {}; }),
+      signOut: vi.fn(async () => { order.push('signOut'); }),
+    };
+    const { auth } = provider({ native });
+    const current: Session = { user: { email: 'ana@fertrac.com', name: 'A', picture: null }, token: 'st1.v.x', expiresAt: 0 };
+    await auth.refresh(current);
+    await auth.signOut();
+    expect(order).toEqual(['initialize', 'refresh', 'signOut']);
+    expect(native.initialize).toHaveBeenCalledTimes(1);
+  });
 });

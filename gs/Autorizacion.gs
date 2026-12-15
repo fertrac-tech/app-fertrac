@@ -251,7 +251,9 @@ function evaluarAccesoDispositivo_(email, azp, params) {
   // Verificación del canal con el cliente OAuth emisor del token (azp).
   // Lista vacía = no se verifica (se llena con los azp reales observados).
   const azpEsperados = (CONFIG.AZP_POR_CANAL || {})[canal] || [];
-  if (azpEsperados.length && azpEsperados.indexOf(_aclTxt_(azp)) < 0) return r("canal_no_verificado");
+    const azpNoEsperado = azpEsperados.length > 0 && azpEsperados.indexOf(_aclTxt_(azp)) < 0;
+  // AMBOS: el azp no esperado no rechaza; el dispositivo queda PENDIENTE y decide el aprobador.
+  if (azpNoEsperado && u.canal !== "AMBOS") return r("canal_no_verificado");
 
   const disps = leerDispositivosAcl_();
   if (!disps) return r("acl_no_disponible");
@@ -271,6 +273,9 @@ function evaluarAccesoDispositivo_(email, azp, params) {
   if (d.estado === "PENDIENTE") {
     const aprobados = lista.filter(function (x) { return x.estado === "APROBADO" && x.canal === canal; }).length;
     return r(aprobados >= maxPorCanal_(canal) ? "dispositivo_limite" : "dispositivo_pendiente");
+  }
+    if (azpNoEsperado) {
+    registrarLog_("warn", "backend", "acl", "AZP no esperado (aprobado) " + email + " " + canal + " …" + device.slice(-6), "", "azp=" + _aclTxt_(azp), email);
   }
   marcarUsoDispositivo_(d, params);
   return r("ok");

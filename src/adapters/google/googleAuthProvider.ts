@@ -128,6 +128,8 @@ export class GoogleAuthProvider implements AuthProvider {
   private gis: Promise<GoogleIdApi> | null = null;
   /** Destino del próximo credential de Google (botón o renovación silenciosa). */
   private onCredential: ((response: CredentialResponse) => void) | null = null;
+  /** El plugin nativo exige initialize() antes de signIn/refresh/signOut (si no, NPE y cierre de la APK). */
+  private nativeReady: Promise<void> | null = null;
 
   constructor(private readonly options: GoogleAuthOptions) {
     this.storage = options.storage ?? window.localStorage;
@@ -197,6 +199,7 @@ export class GoogleAuthProvider implements AuthProvider {
       const native = this.native();
       let session: Session;
       if (native) {
+        await this.ensureNative(native);
         const refreshed = await native.refresh?.();
         if (!refreshed?.idToken) return null;
         session = await this.fromIdToken(refreshed.idToken, true);
@@ -220,6 +223,7 @@ export class GoogleAuthProvider implements AuthProvider {
     this.storage.removeItem(SESSION_STORAGE_KEY);
     const native = this.native();
     if (native) {
+      await this.ensureNative(native).catch(() => undefined);
       await native.signOut?.().catch(() => undefined);
     } else if (this.gis) {
       // Evita que One Tap vuelva a entrar solo con la cuenta anterior (equipos compartidos).
@@ -231,6 +235,17 @@ export class GoogleAuthProvider implements AuthProvider {
 
   private native(): NativeGoogleAuthPlugin | null {
     return (this.options.nativePlugin ?? defaultNativePlugin)();
+  }
+
+  /** Inicializa el plugin nativo una sola vez por arranque; si falla, se reintenta en la próxima llamada. */
+  private ensureNative(plugin: NativeGoogleAuthPlugin): Promise<void> {
+    this.nativeReady ??= Promise.resolve(
+      plugin.initialize({ clientId: this.options.clientId, scopes: ['email', 'profile'], grantOfflineAccess: false }),
+    ).catch((error: unknown) => {
+      this.nativeReady = null;
+      throw error;
+    });
+    return this.nativeReady;
   }
 
   private loadGis(): Promise<GoogleIdApi> {
@@ -288,7 +303,7 @@ export class GoogleAuthProvider implements AuthProvider {
   }
 
   private async signInNative(plugin: NativeGoogleAuthPlugin): Promise<Session> {
-    await plugin.initialize({ clientId: this.options.clientId, scopes: ['email', 'profile'], grantOfflineAccess: false });
+    await this.ensureNative(plugin);
     let result: Awaited<ReturnType<NativeGoogleAuthPlugin['signIn']>>;
     try {
       result = await plugin.signIn();
