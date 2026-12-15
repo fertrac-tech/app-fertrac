@@ -1,5 +1,5 @@
 /**
- * Atajo de teclado Ctrl + B (⌘ + B en macOS): lleva el foco al buscador de la pantalla actual.
+ * Atajo de teclado Ctrl + F (⌘ + F en macOS): lleva el foco al buscador de la pantalla actual.
  *
  * El buscador se marca con el atributo `data-search-shortcut`. Si la pantalla no tiene uno,
  * quien instala el atajo decide a dónde ir (en la app: al catálogo).

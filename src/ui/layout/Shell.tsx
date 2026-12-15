@@ -220,7 +220,7 @@ export function Shell() {
   }, [navCollapsed]);
 
   /**
-   * Ctrl + B (⌘ + B en macOS): foco en el buscador de la pantalla actual.
+   * Ctrl + F (⌘ + F en macOS): foco en el buscador de la pantalla actual.
    * Si la pantalla no tiene buscador (Perfil, Favoritos con pocas referencias) va al catálogo y lo enfoca.
    * Con una hoja o el detalle móvil abiertos no actúa.
    */
