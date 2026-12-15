@@ -27,8 +27,8 @@ async function sincronizacionCompleta(ignorarHorario) {
   const hora  = ahora.getHours();
   const dia   = ahora.getDay();
 
-  const esLunesViernes = dia >= 1 && dia <= 5 && hora >= 7 && hora < 19;
-  const esSabado       = dia === 6 && hora >= 8 && hora < 13;
+  const esLunesViernes = dia >= 1 && dia <= 5 && hora >= 7 && hora < 19;   // carga hasta 18:00 + 1 h de margen
+  const esSabado       = dia === 6 && hora >= 8 && hora < 16;   // carga hasta 15:00 + 1 h de margen
 
   if (!ignorarHorario && !esLunesViernes && !esSabado) {
     console.log("⏸ Fuera de horario — omitiendo ejecución");
