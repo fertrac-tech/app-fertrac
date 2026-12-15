@@ -11,7 +11,8 @@ function onListaPreciosEdit(e) {
 function instalarTriggers() {
   ScriptApp.getProjectTriggers()
     .filter(t =>
-      t.getHandlerFunction() === "sincronizarListaABaseMotor" ||
+      t.getHandlerFunction() === "sincronizarListaABaseMotor" ||   // legado (función eliminada el 20-nov)
+      t.getHandlerFunction() === "sincronizacionProgramada" ||
       t.getHandlerFunction() === "sincronizacionCompleta" ||
       t.getHandlerFunction() === "reconstruirFotosCache" ||
       t.getHandlerFunction() === "sincronizarFotos" ||
@@ -19,15 +20,17 @@ function instalarTriggers() {
       t.getHandlerFunction() === "onListaPreciosEdit")
     .forEach(t => ScriptApp.deleteTrigger(t));
 
-  ScriptApp.newTrigger("sincronizarListaABaseMotor")
-    .timeBased().everyMinutes(5).create();
+  // Sync automática de LISTA DE PRECIOS → Hoja2 en horario laboral.
+  // Si LISTA no cambió (hash), la ejecución termina en segundos sin escribir.
+  ScriptApp.newTrigger("sincronizacionProgramada")
+    .timeBased().everyMinutes(10).create();
 
   // Fotos: primero reintenta referencias con ERROR=1 y luego sincroniza
   // referencias nuevas de LISTA DE PRECIOS (NUEVAS_BLOQUE=280 por ejecución).
   ScriptApp.newTrigger("sincronizarFotos")
     .timeBased().everyMinutes(10).create();
 
-  // La sincronización completa ya no corre por reloj: solo cuando se edite LISTA DE PRECIOS
+  // Edición manual en LISTA DE PRECIOS: sync inmediata (sin esperar el reloj ni el horario)
   ScriptApp.newTrigger("onListaPreciosEdit")
     .forSpreadsheet(CONFIG.ID_LISTA_PRECIOS)
     .onEdit()
@@ -43,13 +46,14 @@ function instalarTriggers() {
     .timeBased().everyDays(1).atHour(CONFIG.REPORTE_HORA)
     .create();
 
-  console.log("🚀 Triggers instalados — cada 5 min + onEdit LISTA DE PRECIOS (sync completa) + fotos nocturnas + reporte inactivos");
+  console.log("🚀 Triggers instalados — sync programada cada 10 min + onEdit LISTA DE PRECIOS + fotos cada 10 min + fotos nocturnas + reporte inactivos");
 }
 
 function eliminarTriggers() {
   ScriptApp.getProjectTriggers()
     .filter(t =>
       t.getHandlerFunction() === "sincronizarListaABaseMotor" ||
+      t.getHandlerFunction() === "sincronizacionProgramada" ||
       t.getHandlerFunction() === "sincronizacionCompleta" ||
       t.getHandlerFunction() === "reconstruirFotosCache" ||
       t.getHandlerFunction() === "sincronizarFotosCache" ||
@@ -77,6 +81,7 @@ function limpiarTodosLosTriggers() {
 function pausarTriggersTemporalmente() {
   ScriptApp.getProjectTriggers()
     .filter(t => t.getHandlerFunction() === "sincronizarListaABaseMotor" ||
+                 t.getHandlerFunction() === "sincronizacionProgramada" ||
                  t.getHandlerFunction() === "sincronizacionCompleta" ||
                  t.getHandlerFunction() === "sincronizarFotos" ||
                  t.getHandlerFunction() === "onListaPreciosEdit")

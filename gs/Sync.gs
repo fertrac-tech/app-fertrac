@@ -3,6 +3,22 @@
 // Todos los IDs, hojas y columnas vienen de CONFIG (Config.gs).
 // ============================================================
 
+// ── Detección de cambios en LISTA DE PRECIOS ──
+// La sync programada compara un hash de LISTA DE PRECIOS con el de la última
+// ejecución exitosa: si no cambió, no escribe nada (no toca Hoja2, no corre la
+// clasificación ni invalida la caché de la app). Cada SYNC_FORZAR_MIN minutos
+// se fuerza una pasada completa para corregir ediciones directas en Hoja2.
+const SYNC_PROP_HASH     = "SYNC_LISTA_HASH";
+const SYNC_PROP_ULTIMA   = "SYNC_LISTA_ULTIMA_MS";
+const SYNC_FORZAR_MIN    = 60;
+
+// ── Punto de entrada del trigger por reloj (Triggers.gs, cada 10 min).
+//    Respeta el horario laboral. Reemplaza a sincronizarListaABaseMotor,
+//    eliminada el 20-nov-2026 (commit 9749455) sin retirar su trigger. ──
+function sincronizacionProgramada() {
+  return sincronizacionCompleta(false);
+}
+
 // ── Actualización completa. ignorarHorario = true omite la validación
 //    de horario laboral (se usa cuando se dispara por edición) ──
 async function sincronizacionCompleta(ignorarHorario) {
@@ -30,8 +46,9 @@ async function sincronizacionCompleta(ignorarHorario) {
 
   let completaOk = false;
   try {
-    ejecutarCompleta_();
-    completaOk = true;
+    // ignorarHorario = true viene de una edición manual (onEdit): no se omite por hash.
+    const procesada = ejecutarCompleta_({ forzar: Boolean(ignorarHorario) });
+    completaOk = procesada !== false;   // false = LISTA DE PRECIOS sin cambios
   } catch (e) {
     registrarLog_('error', 'backend', 'sync_completa', e.message, e.stack || '', '', '');
     console.log("❌ Error:", e.message);
@@ -81,7 +98,10 @@ function ejecutarClasificacionManualAsync_() {
 // (mantiene el orden actual de Hoja2; nuevas van al final)
 // ============================================================
 
-function ejecutarCompleta_() {
+// opciones.forzar = true ejecuta aunque LISTA DE PRECIOS no haya cambiado.
+// Devuelve false si se omitió (sin datos o sin cambios), true si procesó.
+function ejecutarCompleta_(opciones) {
+  const forzar = Boolean(opciones && opciones.forzar);
 
   const ssMotor = SpreadsheetApp.openById(CONFIG.ID_BASE_MOTOR);
   const ssLista = SpreadsheetApp.openById(CONFIG.ID_LISTA_PRECIOS);
@@ -126,11 +146,21 @@ function ejecutarCompleta_() {
   // ── 1. Leer LISTA DE PRECIOS ──
   const lastRowLista   = shLista.getLastRow();
   const totalRowsLista = lastRowLista - LISTA_DATA_ROW + 1;
-  if (totalRowsLista <= 0) { console.log("⚠️ No hay datos en LISTA DE PRECIOS"); return; }
+  if (totalRowsLista <= 0) { console.log("⚠️ No hay datos en LISTA DE PRECIOS"); return false; }
 
   const rangoLista   = shLista.getRange(LISTA_DATA_ROW, 1, totalRowsLista, 21);
   const dataLista    = rangoLista.getValues();
   const displayLista = rangoLista.getDisplayValues();
+
+  // ── 1b. ¿Cambió LISTA DE PRECIOS desde la última sync exitosa? ──
+  const props     = PropertiesService.getScriptProperties();
+  const hashLista = hashLista_(dataLista, displayLista);
+  const ultimaMs  = Number(props.getProperty(SYNC_PROP_ULTIMA) || 0);
+  const vencida   = (ahora.getTime() - ultimaMs) >= SYNC_FORZAR_MIN * 60000;
+  if (!forzar && !vencida && props.getProperty(SYNC_PROP_HASH) === hashLista) {
+    console.log("⏭ LISTA DE PRECIOS sin cambios — se omite la sincronización");
+    return false;
+  }
 
   const refsOrdenadas = [];
   const mapaLista = new Map();
@@ -165,12 +195,12 @@ function ejecutarCompleta_() {
     }
   }
 
-  if (mapaLista.size === 0) { console.log("⚠️ Sin referencias válidas en LISTA DE PRECIOS"); return; }
+  if (mapaLista.size === 0) { console.log("⚠️ Sin referencias válidas en LISTA DE PRECIOS"); return false; }
 
   // ── 2. Leer BASE MOTOR completo ──
   const lastRowMotor   = shMotor.getLastRow();
   const totalRowsMotor = lastRowMotor - MOTOR_DATA_ROW + 1;
-  if (totalRowsMotor <= 0) { console.log("⚠️ No hay datos en BASE MOTOR"); return; }
+  if (totalRowsMotor <= 0) { console.log("⚠️ No hay datos en BASE MOTOR"); return false; }
 
   const dataMotor = shMotor.getRange(MOTOR_DATA_ROW, 1, totalRowsMotor, MOTOR_TOTAL_COLS).getValues();
   const mapaMotor = new Map();
@@ -378,8 +408,27 @@ function ejecutarCompleta_() {
   console.log(`✅ Sync COMPLETA | Actualizadas: ${actualizadas} | Nuevas: ${nuevas} | Inactivadas: ${inactivadas}`);
   if (refsActualizadas.length > 0) console.log("🔍 Referencias actualizadas:", refsActualizadas.join(", "));
 
-  // La app lee Hoja2 con caché: invalidarla para ver los cambios sin esperar TTL.
-  try { invalidarCacheCatalogo_(); } catch (e) {}
+  // La app lee Hoja2 con caché: invalidarla solo si algo cambió en Hoja2.
+  if (actualizadas + nuevas + inactivadas > 0) {
+    try { invalidarCacheCatalogo_(); } catch (e) {}
+  }
+
+  // Se guarda al final: si algo falló antes, la próxima ejecución reintenta.
+  props.setProperties({ [SYNC_PROP_HASH]: hashLista, [SYNC_PROP_ULTIMA]: String(ahora.getTime()) });
+  return true;
+}
+
+// ── Hash SHA-256 (base64) de valores y textos visibles de LISTA DE PRECIOS ──
+function hashLista_(dataLista, displayLista) {
+  const texto  = JSON.stringify(dataLista) + "\u0000" + JSON.stringify(displayLista);
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, texto, Utilities.Charset.UTF_8);
+  return Utilities.base64Encode(digest);
+}
+
+// ── Utilidad manual: obliga a la próxima sync programada a procesar todo ──
+function reiniciarHashSincronizacion() {
+  PropertiesService.getScriptProperties().deleteProperty(SYNC_PROP_HASH);
+  console.log("🔄 Hash de LISTA DE PRECIOS reiniciado — la próxima sync procesará todo");
 }
 
 // ── Normaliza MARCA/LINEA: texto sin espacios extremos, en mayúsculas;
