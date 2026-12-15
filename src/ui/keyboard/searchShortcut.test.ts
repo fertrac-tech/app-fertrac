@@ -5,20 +5,20 @@ const key = (k: string, mods: Partial<Record<'ctrlKey' | 'metaKey' | 'shiftKey' 
   key: k, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...mods,
 });
 
-describe('atajo Ctrl + B del buscador', () => {
+describe('atajo Ctrl + F del buscador', () => {
   afterEach(() => { document.body.innerHTML = ''; });
 
-  it('reconoce Ctrl + B y ⌘ + B (mayúscula o minúscula)', () => {
-    expect(isSearchShortcut(key('b', { ctrlKey: true }))).toBe(true);
-    expect(isSearchShortcut(key('B', { ctrlKey: true }))).toBe(true);
-    expect(isSearchShortcut(key('b', { metaKey: true }))).toBe(true);
+  it('reconoce Ctrl + F y ⌘ + F (mayúscula o minúscula)', () => {
+    expect(isSearchShortcut(key('f', { ctrlKey: true }))).toBe(true);
+    expect(isSearchShortcut(key('F', { ctrlKey: true }))).toBe(true);
+    expect(isSearchShortcut(key('f', { metaKey: true }))).toBe(true);
   });
 
-  it('ignora B sola, Ctrl + Shift + B, Ctrl + Alt + B y otras teclas', () => {
-    expect(isSearchShortcut(key('b'))).toBe(false);
-    expect(isSearchShortcut(key('b', { ctrlKey: true, shiftKey: true }))).toBe(false);
-    expect(isSearchShortcut(key('b', { ctrlKey: true, altKey: true }))).toBe(false);
-    expect(isSearchShortcut(key('f', { ctrlKey: true }))).toBe(false);
+  it('ignora F sola, Ctrl + Shift + F, Ctrl + Alt + F y otras teclas', () => {
+    expect(isSearchShortcut(key('f'))).toBe(false);
+    expect(isSearchShortcut(key('f', { ctrlKey: true, shiftKey: true }))).toBe(false);
+    expect(isSearchShortcut(key('f', { ctrlKey: true, altKey: true }))).toBe(false);
+    expect(isSearchShortcut(key('b', { ctrlKey: true }))).toBe(false);
   });
 
   it('enfoca y selecciona el texto del buscador marcado', () => {
