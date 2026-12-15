@@ -17,6 +17,9 @@ import { SyncButton, SyncStamp } from '../layout/Shell';
 import { closeWithTransform, openWithTransform, shiftWithAxis } from '../motion/viewTransition';
 import { SEARCH_SHORTCUT_ARIA } from '../keyboard/searchShortcut';
 
+/** Duración del resaltado de la referencia con mayor acierto (debe coincidir con `top-match` en motion.css). */
+export const TOP_MATCH_HIGHLIGHT_MS = 10_000;
+
 /** Nombre de cada filtro en la URL y en pantalla. */
 const FILTERS: Record<FilterKey, { param: string; label: string; all: string; plural: string }> = {
   line: { param: 'linea', label: 'Línea', all: 'Todas', plural: 'seleccionadas' },
@@ -141,6 +144,20 @@ export function CatalogScreen() {
     return () => clearTimeout(timer);
   }, [analytics, text]);
 
+  // Resalta ~10 s la referencia con mayor acierto de la búsqueda; se reinicia con cada búsqueda nueva.
+  const topMatch = page?.topMatch ?? null;
+  const [highlightRef, setHighlightRef] = useState<string | null>(null);
+  useEffect(() => {
+    setHighlightRef(null);
+    if (!topMatch) return;
+    const frame = requestAnimationFrame(() => setHighlightRef(topMatch));
+    const timer = setTimeout(() => setHighlightRef(null), TOP_MATCH_HIGHLIGHT_MS);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }, [topMatch, text]);
+
   const fav = (ref: string) => isFavorite(favoritesState, ref);
   const onFavorite = (ref: string) => (fav(ref) ? setEditing(ref) : favorites.add(ref));
   const noFilters = Object.fromEntries(FILTER_KEYS.map((k) => [FILTERS[k].param, null]));
@@ -157,7 +174,7 @@ export function CatalogScreen() {
 
   const expanded = breakpoint === 'expanded';
   const items = (page?.items ?? []).map((product) => ({ product }));
-  const listProps = { items, selectedRef, isFavorite: fav, onOpen: (ref: string) => openWithTransform(null, ref, () => update({ ref })), onFavorite };
+  const listProps = { items, selectedRef, highlightRef, isFavorite: fav, onOpen: (ref: string) => openWithTransform(null, ref, () => update({ ref })), onFavorite };
   // El panel de detalle solo existe con un producto elegido; sin él, el catálogo ocupa todo el ancho (fold y horizontal).
   const showDetail = Boolean(selectedRef);
   const total = page ? formatCount(page.total) : '…';

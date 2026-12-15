@@ -344,6 +344,27 @@ html[data-vt] .row {
   transition-delay: 40ms, 0s;
 }
 
+/* ---------- Búsqueda: referencia con mayor acierto ---------- */
+/* Velo rojo tenue sobre la card/fila durante 10 s (TOP_MATCH_HIGHLIGHT_MS). Va en ::after para no
+   pisar la animación escalonada de la fila ni el acento de prioridad (::before). */
+.card[data-highlight]::after,
+.row[data-highlight]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--stock-none) 9%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--stock-none) 40%, transparent);
+  animation: top-match 10s var(--ease-standard, ease-out) forwards;
+}
+@keyframes top-match {
+  0% { opacity: 0; }
+  4% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
 /* ---------- Accesibilidad: Reducir movimiento ---------- */
 @media (prefers-reduced-motion: reduce) {
   :root {
@@ -357,6 +378,10 @@ html[data-vt] .row {
   .sheet-backdrop,
   .lightbox {
     animation-duration: var(--motion-fast);
+  }
+  .card[data-highlight]::after,
+  .row[data-highlight]::after {
+    animation: none;
   }
   .cards > li[style*='--i'],
   .row[style*='--i'],

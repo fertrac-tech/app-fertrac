@@ -14,6 +14,8 @@ export interface ProductItem {
 interface ListProps {
   items: ProductItem[];
   selectedRef: string | null;
+  /** Referencia resaltada temporalmente (mayor acierto de la búsqueda). */
+  highlightRef?: string | null;
   isFavorite: (ref: string) => boolean;
   onOpen: (ref: string) => void;
   onFavorite: (ref: string) => void;
@@ -25,14 +27,14 @@ const stagger = (index: number): CSSProperties | undefined => (index < 12 ? ({ '
 const favLabel = (active: boolean, name: string) => (active ? `Editar favorito ${name}` : `Agregar ${name} a favoritos`);
 
 /** Card producto (móvil / fold) — 4 niveles de prioridad. */
-export function ProductCards({ items, selectedRef, isFavorite, onOpen, onFavorite }: ListProps) {
+export function ProductCards({ items, selectedRef, highlightRef, isFavorite, onOpen, onFavorite }: ListProps) {
   return (
     <ul className="cards" aria-label="Productos">
       {items.map(({ product, alias }, index) => {
         const favorite = isFavorite(product.ref);
         return (
           <li key={product.ref} style={stagger(index)}>
-            <article className="card" data-ref={product.ref} data-tier={priorityTier(product)} data-color={product.condition === 'PROMO' ? product.promoColor ?? undefined : undefined} data-selected={selectedRef === product.ref}>
+            <article className="card" data-ref={product.ref} data-tier={priorityTier(product)} data-color={product.condition === 'PROMO' ? product.promoColor ?? undefined : undefined} data-selected={selectedRef === product.ref} data-highlight={highlightRef === product.ref || undefined}>
               <span className="card__accent" />
               <div className="card__body">
                 <button type="button" className="card__open" onClick={() => onOpen(product.ref)}>
@@ -62,7 +64,7 @@ export function ProductCards({ items, selectedRef, isFavorite, onOpen, onFavorit
 }
 
 /** Fila de tabla (escritorio). El logo permanece en el encabezado, después de "Producto". */
-export function ProductTable({ items, selectedRef, isFavorite, onOpen, onFavorite, compact }: ListProps & { compact: boolean }) {
+export function ProductTable({ items, selectedRef, highlightRef, isFavorite, onOpen, onFavorite, compact }: ListProps & { compact: boolean }) {
   return (
     <div className="table" role="table" aria-label="Productos" data-compact={compact}>
       <div className="table__head" role="row">
@@ -82,7 +84,7 @@ export function ProductTable({ items, selectedRef, isFavorite, onOpen, onFavorit
           const favorite = isFavorite(product.ref);
           const condition = conditionLabel(product);
           return (
-            <div className="row" role="row" key={product.ref} style={stagger(index)} data-ref={product.ref} data-tier={priorityTier(product)} data-color={product.condition === 'PROMO' ? product.promoColor ?? undefined : undefined} data-selected={selectedRef === product.ref}>
+            <div className="row" role="row" key={product.ref} style={stagger(index)} data-ref={product.ref} data-tier={priorityTier(product)} data-color={product.condition === 'PROMO' ? product.promoColor ?? undefined : undefined} data-selected={selectedRef === product.ref} data-highlight={highlightRef === product.ref || undefined}>
               <span role="cell"><Thumb url={product.photoUrl} /></span>
               <span role="cell" className="row__ref">{product.ref}</span>
               <span role="cell" className="row__brand col-brand">{product.brand}</span>

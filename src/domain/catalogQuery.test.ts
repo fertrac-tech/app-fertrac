@@ -132,8 +132,31 @@ describe('orden por porcentaje de acierto en la referencia', () => {
     ]);
   });
 
+  it('topMatch: la referencia con mayor acierto, o null sin texto o sin coincidencia en referencias', () => {
+    expect(idx.query({ text: '1234' }).topMatch).toBe('1234');
+    expect(idx.query().topMatch).toBeNull();
+    expect(idx.query({ text: 'nombre' }).topMatch).toBeNull();
+  });
+
   it('sin texto mantiene el orden alfabético', () => {
     expect(refs(idx.query().items)[0]).toBe('ZZZ-12');
+  });
+
+  it('referencia con espacios: "25 03 10" trae primero VAD25 03 10', () => {
+    const real = new CatalogIndex([
+      makeProduct({ ref: 'WAB9111539202', name: 'A VALVULA', alternates: 'VAD25 03 10, 10' }),
+      makeProduct({ ref: 'XYZ-10', name: 'B OTRA', alternates: '25 03' }),
+      makeProduct({ ref: 'VAD25 03 10', name: 'Z ESPERADA' }),
+    ]);
+    expect(refs(real.query({ text: '25 03 10' }).items)[0]).toBe('VAD25 03 10');
+  });
+
+  it('una búsqueda completa gana a una palabra suelta aunque esta cubra el 100 % de un código', () => {
+    const real = new CatalogIndex([
+      makeProduct({ ref: 'AAA-1', name: 'A MEDIDA 25 03', alternates: '10' }),
+      makeProduct({ ref: 'VAD250310', name: 'B' }),
+    ]);
+    expect(refs(real.query({ text: '25 03 10' }).items)).toEqual(['VAD250310', 'AAA-1']);
   });
 });
 

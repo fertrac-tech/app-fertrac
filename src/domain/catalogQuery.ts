@@ -25,6 +25,8 @@ export interface CatalogQuery {
 
 export interface CatalogPage extends PageInfo {
   items: Product[];
+  /** Referencia con mayor acierto en la búsqueda (para resaltarla); null sin texto o sin coincidencia en referencias. */
+  topMatch: string | null;
 }
 
 export type Facets = Record<FilterKey, string[]>;
@@ -82,7 +84,7 @@ function compactCode(value: string): string {
 }
 
 function referenceCodes(product: Pick<Product, 'ref' | 'alternates'>): string[] {
-  const alternates = (product.alternates ?? '').split(/[,;/|\s]+/).map(compactCode);
+  const alternates = (product.alternates ?? '').split(/[,;/|]+/).map(compactCode);
   return [compactCode(product.ref), ...alternates].filter(Boolean);
 }
 
@@ -93,9 +95,11 @@ export interface ReferenceMatch {
   principal: boolean;
   /** La referencia empieza por lo buscado. */
   prefix: boolean;
+  /** La referencia contiene la búsqueda completa (no solo una de sus palabras). */
+  full: boolean;
 }
 
-const NO_MATCH: ReferenceMatch = { percent: 0, principal: false, prefix: false };
+const NO_MATCH: ReferenceMatch = { percent: 0, principal: false, prefix: false, full: false };
 
 /**
  * Porcentaje de acierto de la búsqueda contra la referencia y sus alternos: longitud de lo buscado
@@ -103,14 +107,19 @@ const NO_MATCH: ReferenceMatch = { percent: 0, principal: false, prefix: false }
  * "2210" sobre "AMK-2210" → 57 %. Se evalúa la búsqueda completa y cada palabra; gana la mejor.
  */
 function scoreCodes(codes: readonly string[], text: string | undefined): ReferenceMatch {
-  const tokens = searchTokens(text);
-  const candidates = [...new Set([compactCode(text ?? ''), ...tokens.map(compactCode)])].filter(Boolean);
+  const whole = compactCode(text ?? '');
+  const candidates = [...new Set([whole, ...searchTokens(text).map(compactCode)])].filter(Boolean);
   let best = NO_MATCH;
   codes.forEach((code, i) => {
     for (const term of candidates) {
       const at = code.indexOf(term);
       if (at < 0) continue;
-      const match = { percent: Math.round((term.length / code.length) * 100), principal: i === 0, prefix: at === 0 };
+      const match = {
+        percent: Math.round((term.length / code.length) * 100),
+        principal: i === 0,
+        prefix: at === 0,
+        full: term === whole,
+      };
       if (compareMatch(match, best) < 0) best = match;
     }
   });
@@ -121,9 +130,12 @@ export function scoreReference(product: Pick<Product, 'ref' | 'alternates'>, tex
   return scoreCodes(referenceCodes(product), text);
 }
 
-/** Mayor porcentaje primero; a igual porcentaje, referencia principal y luego "empieza por". */
+/**
+ * Primero las referencias que contienen la búsqueda completa; luego mayor porcentaje; a igual
+ * porcentaje, referencia principal y luego "empieza por".
+ */
 function compareMatch(a: ReferenceMatch, b: ReferenceMatch): number {
-  return b.percent - a.percent || Number(b.principal) - Number(a.principal) || Number(b.prefix) - Number(a.prefix);
+  return Number(b.full) - Number(a.full) || b.percent - a.percent || Number(b.principal) - Number(a.principal) || Number(b.prefix) - Number(a.prefix);
 }
 
 /**
@@ -173,9 +185,11 @@ export class CatalogIndex {
     // (y los que solo coinciden por nombre/marca/aplicación, 0 %) conservan el orden alfabético.
     if (tokens.length) found.sort((a, b) => compareMatch(a.match, b.match));
     const matches = found.map((f) => f.product);
+    const best = found[0];
+    const topMatch = tokens.length && best && best.match.percent > 0 ? best.product.ref : null;
 
     const info = paginate(matches.length, query.page ?? 1, query.pageSize ?? PAGE_SIZE);
-    return { ...info, items: matches.slice(info.offset, info.offset + info.pageSize) };
+    return { ...info, items: matches.slice(info.offset, info.offset + info.pageSize), topMatch };
   }
 
   /**
