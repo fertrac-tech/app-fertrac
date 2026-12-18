@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -105,17 +105,19 @@ describe('validador de casos', () => {
 
 describe('golden.jsonl del repositorio', () => {
   const { cases, errors } = parseGolden(read('golden.jsonl'));
-  const fixture = JSON.parse(read('catalog-fixture.json')) as { products: { ref: string; alternates?: string }[] };
+  // El catálogo congelado no se versiona (precios reales): sin él, las revisiones contra el catálogo se saltan.
+  const hasFixture = existsSync(resolve(EVAL_DIR, 'catalog-fixture.json'));
+  const fixture = () => JSON.parse(read('catalog-fixture.json')) as { products: { ref: string; alternates?: string }[] };
 
   it('todas las líneas cumplen el esquema', () => {
     expect(errors).toEqual([]);
     expect(cases.length).toBeGreaterThan(0);
   });
-  it('las referencias esperadas existen en el catálogo congelado', () => {
-    expect(unknownRefs(cases, refLookupKeys(fixture.products))).toEqual([]);
+  it.skipIf(!hasFixture)('las referencias esperadas existen en el catálogo congelado', () => {
+    expect(unknownRefs(cases, refLookupKeys(fixture().products))).toEqual([]);
   });
-  it('el catálogo congelado no repite referencias', () => {
-    const refs = fixture.products.map((p) => p.ref);
+  it.skipIf(!hasFixture)('el catálogo congelado no repite referencias', () => {
+    const refs = fixture().products.map((p) => p.ref);
     expect(new Set(refs).size).toBe(refs.length);
   });
   it('mínimos del plan (advertencia en A0, obligatorio al cerrar A0)', () => {

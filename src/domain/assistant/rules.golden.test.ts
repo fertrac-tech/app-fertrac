@@ -3,7 +3,7 @@
  * Reglas del asistente contra el golden set y el catálogo congelado (Fuente.xlsx).
  * Gates del plan v1.6: fuera de alcance 100 %, golden ≥ 95 %, texto sensible nunca guardado.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Product } from '../product';
@@ -12,6 +12,8 @@ import { buildRuleIndexes, parseWithRules, type ParseResult } from './rules';
 import { refKey } from './spelling';
 
 const EVAL_DIR = resolve(process.cwd(), 'eval/assistant');
+/** Sin el catálogo congelado (no se versiona: precios reales) estos gates se saltan. Generarlo: scripts/golden-fixture.py */
+const HAS_FIXTURE = existsSync(resolve(EVAL_DIR, 'catalog-fixture.json'));
 type Slots = Record<string, unknown>;
 const keysOf = (r: string) => [refKey(r), ...r.split('/').map(refKey)];
 const sameRef = (a: string, b: string) => keysOf(a).includes(refKey(b)) || keysOf(b).includes(refKey(a));
@@ -20,6 +22,7 @@ let cases: GoldenCase[];
 const results = new Map<string, { r: ParseResult; ms: number }>();
 
 beforeAll(() => {
+  if (!HAS_FIXTURE) return;
   const fixture = JSON.parse(readFileSync(resolve(EVAL_DIR, 'catalog-fixture.json'), 'utf-8')) as { products: Product[] };
   const idx = buildRuleIndexes(fixture.products);
   cases = parseGolden(readFileSync(resolve(EVAL_DIR, 'golden.jsonl'), 'utf-8')).cases.filter((c) => c.estado !== 'retirado');
@@ -42,7 +45,7 @@ const rate = (list: GoldenCase[], ok: (c: GoldenCase) => boolean) => {
   return { value: list.length ? 1 - fails.length / list.length : 1, fails: fails.join(', ') };
 };
 
-describe('reglas · golden set sobre Fuente.xlsx', () => {
+describe.skipIf(!HAS_FIXTURE)('reglas · golden set sobre Fuente.xlsx', () => {
   it('intención ≥ 95 %', () => {
     const { value, fails } = rate(cases, (c) => intentOf(c)?.name === expectedIntent(c));
     expect(value, fails).toBeGreaterThanOrEqual(0.95);

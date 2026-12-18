@@ -3,7 +3,7 @@
  * El corrector contra el golden set y el catálogo congelado (Fuente.xlsx). Gates del plan v1.6, 2.2:
  * < 5 ms por mensaje, falsa corrección ≤ 3 %, ninguna referencia corregida en silencio.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Product } from '../product';
@@ -13,6 +13,8 @@ import { analyzeText, buildSpellingIndex, normalizeInput, refKey, type SpellResu
 import { CONFIDENCE_SURE } from './versions';
 
 const EVAL_DIR = resolve(process.cwd(), 'eval/assistant');
+/** Sin el catálogo congelado (no se versiona: precios reales) estos gates se saltan. Generarlo: scripts/golden-fixture.py */
+const HAS_FIXTURE = existsSync(resolve(EVAL_DIR, 'catalog-fixture.json'));
 const SPELLING_TYPES = new Set(['tecleo', 'transposicion', 'fonetica', 'repeticion', 'pegadas', 'partida']);
 /** Dimensiones escritas sin errores: cualquier corrección ahí es una corrección falsa. */
 const CLEAN_DIMENSIONS = new Set([
@@ -31,6 +33,7 @@ let cases: GoldenCase[];
 const results = new Map<string, { r: SpellResult; ms: number }>();
 
 beforeAll(() => {
+  if (!HAS_FIXTURE) return;
   const fixture = JSON.parse(readFileSync(resolve(EVAL_DIR, 'catalog-fixture.json'), 'utf-8')) as { products: Product[] };
   idx = buildSpellingIndex(fixture.products);
   cases = parseGolden(readFileSync(resolve(EVAL_DIR, 'golden.jsonl'), 'utf-8')).cases.filter((c) => c.estado !== 'retirado');
@@ -44,7 +47,7 @@ beforeAll(() => {
 
 const slotsOf = (c: GoldenCase) => (c.esperado.slots ?? {}) as Record<string, unknown>;
 
-describe('corrector · golden set sobre Fuente.xlsx', () => {
+describe.skipIf(!HAS_FIXTURE)('corrector · golden set sobre Fuente.xlsx', () => {
   it('p95 < 5 ms por mensaje', () => {
     const times = [...results.values()].map((x) => x.ms).sort((a, b) => a - b);
     expect(times[Math.floor(times.length * 0.95)]).toBeLessThan(5);

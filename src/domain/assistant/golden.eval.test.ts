@@ -4,7 +4,7 @@
  * set y el catálogo congelado (Fuente.xlsx). Escenario de favoritos del golden: listas "Taller Norte"
  * (con 4300907 FULLER) y "Frenos". La falsa corrección (≤ 3 %) se mide en spelling.golden.test.ts.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CatalogIndex } from '../catalogQuery';
@@ -16,6 +16,8 @@ import { resolve, type Answer } from './resolver';
 import { buildRuleIndexes, parseWithRules, type ParseResult } from './rules';
 
 const EVAL_DIR = resolvePath(process.cwd(), 'eval/assistant');
+/** Sin el catálogo congelado (no se versiona: precios reales) estos gates se saltan. Generarlo: scripts/golden-fixture.py */
+const HAS_FIXTURE = existsSync(resolvePath(EVAL_DIR, 'catalog-fixture.json'));
 const MIN_ACCURACY = 0.95;
 const P95_MS = 150;
 
@@ -24,6 +26,7 @@ let turns: Turn[] = [];
 let baseline: { por_intencion?: Record<string, number> } = {};
 
 beforeAll(() => {
+  if (!HAS_FIXTURE) return;
   const products = (JSON.parse(readFileSync(resolvePath(EVAL_DIR, 'catalog-fixture.json'), 'utf-8')) as { products: Product[] }).products;
   baseline = JSON.parse(readFileSync(resolvePath(EVAL_DIR, 'baseline.json'), 'utf-8'));
   const idx = buildRuleIndexes(products);
@@ -48,7 +51,7 @@ const correct = ({ c, a }: Turn) =>
   a.outcome === c.esperado.outcome && a.intent === expectedIntent(c) && (!c.esperado.pregunta_inicial || a.question?.kind === c.esperado.pregunta_inicial.kind);
 const fails = (list: Turn[]) => list.filter((t) => !correct(t)).map((t) => `${t.c.id}: ${t.a.outcome}/${t.a.question?.kind ?? '-'}`).join(' · ');
 
-describe('golden set · respuesta completa', () => {
+describe.skipIf(!HAS_FIXTURE)('golden set · respuesta completa', () => {
   it(`exactitud total ≥ ${MIN_ACCURACY * 100} % (resultado + intención + pregunta guiada)`, () => {
     const ok = turns.filter(correct).length;
     expect(ok / turns.length, fails(turns)).toBeGreaterThanOrEqual(MIN_ACCURACY);
