@@ -109,7 +109,8 @@ function canalDeSolicitud_(params) {
 // MATRICES (cacheadas)
 // ============================================================
 
-// { email: { canal, estado } } o null si la hoja no se pudo leer.
+// { email: { canal, estado, asistente } } o null si la hoja no se pudo leer.
+// asistente: columna opcional CHAT ASISTENTE (Fase A3 del asistente; ver gs/Assistant.gs).
 function leerUsuariosAcl_(forzar) {
   const cache = CacheService.getScriptCache();
   if (!forzar) {
@@ -123,12 +124,14 @@ function leerUsuariosAcl_(forzar) {
       const v = sh.getRange(1, 1, sh.getLastRow(), Math.max(1, sh.getLastColumn())).getValues();
       const iCanal  = _colPorEncabezado_(v[0], "CANAL");
       const iEstado = _colPorEncabezado_(v[0], "ESTADO");
+      const iChat   = _colPorEncabezado_(v[0], "CHAT ASISTENTE");
       for (let r = 1; r < v.length; r++) {
         const email = _aclEmail_(v[r][0]);
         if (!email || mapa[email]) continue;                      // primera fila gana
         mapa[email] = {
           canal:  normCanalUsuario_(iCanal >= 0 ? v[r][iCanal] : ""),
-          estado: normEstadoUsuario_(iEstado >= 0 ? v[r][iEstado] : "")
+          estado: normEstadoUsuario_(iEstado >= 0 ? v[r][iEstado] : ""),
+          asistente: iChat >= 0 && esSiAsistente_(v[r][iChat])
         };
       }
     }

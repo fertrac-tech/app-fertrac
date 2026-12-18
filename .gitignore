@@ -19,3 +19,6 @@ app-android/android/local.properties
 # IDE (Android Studio)
 app-android/android/.idea/
 *.iml
+# Catálogo congelado del golden set: contiene precios reales (Fuente.xlsx). Se genera con
+# python scripts/golden-fixture.py "Claude outputs/Fuente.xlsx"; nunca se versiona.
+eval/assistant/catalog-fixture.json

@@ -21,4 +21,10 @@ describe('readConfig', () => {
     expect(readConfig({ VITE_GA4_ID: 'GT-WKPPCJV7' }, '1').ga4MeasurementId).toBe('');
     expect(readConfig({}, '1').ga4MeasurementId).toBe('');
   });
+  it('asistente: apagado por defecto; se enciende solo con VITE_ASSISTANT_ENABLED = true/1/sí', () => {
+    expect(readConfig({}, '1').assistantEnabled).toBe(false);
+    expect(readConfig({ VITE_ASSISTANT_ENABLED: 'true' }, '1').assistantEnabled).toBe(true);
+    expect(readConfig({ VITE_ASSISTANT_ENABLED: 'sí' }, '1').assistantEnabled).toBe(true);
+    expect(readConfig({ VITE_ASSISTANT_ENABLED: 'no' }, '1').assistantEnabled).toBe(false);
+  });
 });

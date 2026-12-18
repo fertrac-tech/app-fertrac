@@ -5,8 +5,11 @@
  */
 import type { AccessCode } from '@/domain/access';
 import type { AnalyticsEvent, AnalyticsScreen } from '@/domain/analytics';
+import type { ParseContext, ParseResult } from '@/domain/assistant/rules';
+import type { AssistantFeedback } from '@/domain/assistant/feedback';
+import type { AssistantTurn } from '@/domain/assistant/telemetry';
 import type { ConsentDecision } from '@/domain/consent';
-import type { CatalogPage, CatalogQuery, Facets } from '@/domain/catalogQuery';
+import type { CatalogIndex, CatalogPage, CatalogQuery, Facets } from '@/domain/catalogQuery';
 import type { FavoritesState } from '@/domain/favorites';
 import type { Product } from '@/domain/product';
 
@@ -48,6 +51,8 @@ export interface CatalogRepository {
   /** Opciones de cada filtro según el texto y los demás filtros activos (facetas dependientes). */
   facets(query?: Pick<CatalogQuery, 'text' | 'filters'>): Promise<Facets>;
   lastSyncedAt(): Promise<number | null>;
+  /** Copia cargada en memoria (índice + productos), sin red: la usa el asistente para responder offline. */
+  view(): Promise<CatalogView>;
   /** Borra todo lo guardado en el dispositivo (acceso revocado o cierre de sesión). */
   clear(): Promise<void>;
 }
@@ -55,6 +60,12 @@ export interface CatalogRepository {
 /** Origen remoto del catálogo completo (Apps Script hoy). */
 export interface CatalogSource {
   fetchAll(): Promise<Product[]>;
+}
+
+export interface CatalogView {
+  index: CatalogIndex;
+  products: readonly Product[];
+  syncedAt: number | null;
 }
 
 export interface CatalogSnapshot {
@@ -165,4 +176,38 @@ export interface Analytics {
 export interface ConsentStore {
   load(): unknown;
   save(decision: ConsentDecision): void;
+}
+
+// ── Asistente guiado ─────────────────────────────────────────────────────
+
+/**
+ * Convierte el mensaje del usuario en intención + huecos. Las reglas (`rules`) y el LLM de la Fase A4
+ * (`llm`) cumplen el mismo contrato y se miden con el mismo golden set; la UI no sabe cuál corre.
+ */
+export interface IntentParser {
+  readonly id: 'rules' | 'llm';
+  /** Versión que viaja en cada evento de telemetría (reglas o modelo + digest). */
+  readonly version: string;
+  parse(text: string, ctx: ParseContext): Promise<ParseResult>;
+}
+
+/** Destino de los eventos AssistantTurn (A1: cola local en IndexedDB; A2: envío por lotes a op=asistente_log). */
+export interface AssistantTelemetrySink {
+  emit(turn: AssistantTurn): void;
+}
+
+/**
+ * Pruebas controladas (Fase A3): ¿el usuario tiene CHAT ASISTENTE = Sí? Falla cerrada: mientras no
+ * haya respuesta del backend para ESTE correo, el globo no se muestra.
+ */
+export interface AssistantAccess {
+  isEnabled(email: string): boolean;
+  /** Consulta el backend (con un mínimo entre consultas); nunca lanza. */
+  refresh(email: string): Promise<void>;
+  subscribe(listener: () => void): () => void;
+}
+
+/** Votos 👍/👎 del asistente (cola local; el emisor los envía a op=asistente_feedback). */
+export interface AssistantFeedbackSink {
+  emit(feedback: AssistantFeedback): void;
 }

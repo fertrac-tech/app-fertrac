@@ -1,6 +1,6 @@
 import { CatalogIndex, type CatalogPage, type CatalogQuery, type Facets } from '@/domain/catalogQuery';
 import type { Product } from '@/domain/product';
-import type { CatalogRepository, CatalogSource, SnapshotStore, SyncResult } from '@/ports';
+import type { CatalogRepository, CatalogSource, CatalogView, SnapshotStore, SyncResult } from '@/ports';
 
 /**
  * Repositorio de catálogo "copia local + índice en memoria".
@@ -16,6 +16,7 @@ import type { CatalogRepository, CatalogSource, SnapshotStore, SyncResult } from
  */
 export class SnapshotCatalogRepository implements CatalogRepository {
   private index: CatalogIndex | null = null;
+  private products: readonly Product[] = [];
   private syncedAt: number | null = null;
   private loading: Promise<void> | null = null;
 
@@ -35,6 +36,7 @@ export class SnapshotCatalogRepository implements CatalogRepository {
     const products = await this.source.fetchAll();
     const syncedAt = this.now();
     this.index = new CatalogIndex(products);
+    this.products = products;
     this.syncedAt = syncedAt;
     // Guardar la copia es una optimización: si el almacenamiento falla, la sesión sigue.
     await this.store.save({ products, syncedAt }).catch(() => undefined);
@@ -62,8 +64,14 @@ export class SnapshotCatalogRepository implements CatalogRepository {
     return this.syncedAt;
   }
 
+  async view(): Promise<CatalogView> {
+    const index = await this.ready();
+    return { index, products: this.products, syncedAt: this.syncedAt };
+  }
+
   async clear(): Promise<void> {
     this.index = null;
+    this.products = [];
     this.syncedAt = null;
     this.loading = null;
     await this.store.clear();
@@ -83,6 +91,7 @@ export class SnapshotCatalogRepository implements CatalogRepository {
             snapshot = null;
           }
           this.index = new CatalogIndex(snapshot?.products ?? []);
+          this.products = snapshot?.products ?? [];
           this.syncedAt = snapshot?.syncedAt ?? null;
         });
       await this.loading;
