@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { AssistantNavigation } from '@/app/assistantController';
 import { pseudonymousUserId } from '@/domain/analytics';
@@ -14,12 +14,19 @@ import { AssistantPanel } from './AssistantPanel';
  * hoja inferior en móvil y panel de 380 px desde 600 px. Solo existe si el asistente está habilitado
  * (VITE_ASSISTANT_ENABLED) y, con el backend del asistente, si el usuario tiene CHAT ASISTENTE = Sí (A3).
  */
-export function AssistantLauncher() {
+export interface AssistantLauncherProps {
+  /** Lo controla el Catálogo: en tableta y escritorio el chat y el Detalle comparten la columna derecha. */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Con el Detalle abierto el globo no se muestra (taparía sus botones); vuelve al cerrarlo. */
+  fabHidden?: boolean;
+}
+
+export function AssistantLauncher({ open, onOpenChange, fabHidden = false }: AssistantLauncherProps) {
   const { assistant, assistantAccess, session } = useContainer();
   const ready = useReady();
   const breakpoint = useBreakpoint();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
   const email = ready.session.user.email;
   const allowed = useSyncExternalStore(
     useCallback((l: () => void) => assistantAccess?.subscribe(l) ?? (() => undefined), [assistantAccess]),
@@ -43,19 +50,20 @@ export function AssistantLauncher() {
     };
   }, [assistant, email]);
 
-  const close = useCallback(() => setOpen(false), []);
+  const close = useCallback(() => onOpenChange(false), [onOpenChange]);
   const sheet = breakpoint === 'compact';
-  // En móvil la hoja tapa el Catálogo: al abrir un producto o una búsqueda se cierra.
+  // En móvil la hoja tapa el Catálogo: al abrir un producto o una búsqueda se cierra. En escritorio,
+  // abrir un producto abre el Detalle y el Catálogo cierra el chat; una búsqueda lo deja abierto.
   const leave = (search: string) => {
-    if (sheet) setOpen(false);
+    if (sheet) onOpenChange(false);
     navigate({ pathname: '/', search });
   };
 
   if (!assistant || !allowed) return null;
   return (
     <>
-      {!open && (
-        <button type="button" className="assistant-fab" aria-label="Abrir asistente del catálogo" onClick={() => setOpen(true)}>
+      {!open && !fabHidden && (
+        <button type="button" className="assistant-fab" aria-label="Abrir asistente del catálogo" onClick={() => onOpenChange(true)}>
           <Icon name="chat" size={26} />
         </button>
       )}
@@ -68,7 +76,7 @@ export function AssistantLauncher() {
           onOpenQuery={(query: CatalogQuery) => leave(catalogSearch(query))}
           onNavigate={(to: AssistantNavigation) => {
             if (to === 'favoritos') {
-              setOpen(false);
+              onOpenChange(false);
               navigate('/favoritos');
             } else void session.sync();
           }}

@@ -41,15 +41,17 @@
   padding-bottom: var(--safe-bottom);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
+/* Tableta y escritorio: columna derecha del Catálogo, en el mismo lugar y ancho que el Detalle
+   (.catalog--detail reserva el espacio, así que no tapa la tabla). Chat y Detalle nunca a la vez. */
 .assistant[data-layout='panel'] {
-  position: fixed;
-  z-index: 45;
-  right: calc(24px + var(--safe-right, 0px));
-  bottom: calc(24px + var(--safe-bottom));
-  width: 380px;
-  height: min(640px, calc(100dvh - 48px));
+  position: absolute;
+  z-index: 20; /* como el Detalle: sobre la lista, debajo de filtros, hojas y diálogos */
+  top: var(--detail-gap, 10px);
+  right: var(--detail-gap, 10px);
+  bottom: var(--detail-gap, 10px);
+  width: var(--detail-w, 380px);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
+  border-radius: 22px;
   box-shadow: var(--glass-shadow);
   overflow: hidden;
 }

@@ -636,6 +636,22 @@ describe('Asistente guiado (globo del Catálogo)', () => {
     expect(screen.getByRole('searchbox')).toBeInTheDocument();
   });
 
+  it('escritorio: chat y Detalle comparten la columna derecha, uno a la vez, sin perder la conversación', async () => {
+    renderApp({ assistant: true, viewport: 'expanded' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Abrir asistente del catálogo' }));
+    const dialog = screen.getByRole('dialog', { name: 'Asistente del catálogo' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Mensaje para el asistente' }), 'precio de la AMK-2210{Enter}');
+    // Abrir el producto desde el chat abre el Detalle y cierra el chat.
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Abrir AMK-2210 en el catálogo' }));
+    expect(await screen.findByRole('complementary', { name: 'Detalle de producto' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Asistente del catálogo' })).not.toBeInTheDocument();
+    // Con el Detalle abierto no hay globo (taparía sus botones); al cerrarlo vuelve, con la conversación intacta.
+    expect(screen.queryByRole('button', { name: 'Abrir asistente del catálogo' })).not.toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole('complementary', { name: 'Detalle de producto' })).getByRole('button', { name: 'Cerrar detalle' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Abrir asistente del catálogo' }));
+    expect(within(screen.getByRole('dialog', { name: 'Asistente del catálogo' })).getByText('precio de la AMK-2210')).toBeInTheDocument();
+  });
+
   it('pruebas controladas (A3): sin CHAT ASISTENTE = Sí no hay globo; al habilitarlo aparece', async () => {
     let enabled = false;
     const listeners = new Set<() => void>();

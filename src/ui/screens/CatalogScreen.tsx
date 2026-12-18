@@ -100,6 +100,8 @@ export function CatalogScreen() {
 
   const [draft, setDraft] = useState(text);
   const [editing, setEditing] = useState<string | null>(null);
+  // Asistente: en tableta y escritorio ocupa la misma columna derecha que el Detalle (uno a la vez).
+  const [chatOpen, setChatOpen] = useState(false);
 
   const update = (changes: Record<string, string | readonly string[] | null>, options?: { replace?: boolean }) => {
     setParams((current) => {
@@ -148,6 +150,11 @@ export function CatalogScreen() {
 
   // Resalta ~10 s la referencia con mayor acierto de la búsqueda; se reinicia con cada búsqueda nueva.
   const topMatch = page?.topMatch ?? null;
+  // Abrir un producto (desde la tabla o desde el chat) cierra el chat en tableta y escritorio;
+  // la conversación se conserva y vuelve al tocar el globo.
+  useEffect(() => {
+    if (selectedRef && breakpoint !== 'compact') setChatOpen(false);
+  }, [selectedRef, breakpoint]);
   const [highlightRef, setHighlightRef] = useState<string | null>(null);
   useEffect(() => {
     setHighlightRef(null);
@@ -175,10 +182,12 @@ export function CatalogScreen() {
   };
 
   const expanded = breakpoint === 'expanded';
+  const chatDocked = chatOpen && breakpoint !== 'compact';
   const items = (page?.items ?? []).map((product) => ({ product }));
   const listProps = { items, selectedRef, highlightRef, isFavorite: fav, onOpen: (ref: string) => openWithTransform(null, ref, () => update({ ref })), onFavorite };
   // El panel de detalle solo existe con un producto elegido; sin él, el catálogo ocupa todo el ancho (fold y horizontal).
   const showDetail = Boolean(selectedRef);
+  const sidePanel = showDetail || chatDocked;
   const total = page ? formatCount(page.total) : '…';
 
   const search = (
@@ -198,7 +207,7 @@ export function CatalogScreen() {
   );
 
   return (
-    <div className={`catalog ${showDetail ? 'catalog--detail' : ''}`}>
+    <div className={`catalog${sidePanel ? ' catalog--detail' : ''}${chatDocked && !showDetail ? ' catalog--assistant' : ''}`}>
       <section className="catalog__list" aria-label="Catálogo">
         <div className="toolbar">
           <div className="toolbar__row toolbar__row--top">
@@ -251,7 +260,7 @@ export function CatalogScreen() {
               </button>
             </EmptyState>
           ) : expanded ? (
-            <ProductTable {...listProps} compact={Boolean(selectedRef)} />
+            <ProductTable {...listProps} compact={sidePanel} />
           ) : (
             <ProductCards {...listProps} />
           )}
@@ -276,7 +285,15 @@ export function CatalogScreen() {
 
       {editing && editingProduct && <EditFavoriteSheet product={editingProduct} onClose={() => setEditing(null)} />}
 
-      <AssistantLauncher />
+      <AssistantLauncher
+        open={chatOpen && !(showDetail && breakpoint !== 'compact')}
+        fabHidden={showDetail}
+        onOpenChange={(next) => {
+          setChatOpen(next);
+          // Abrir el chat cierra el Detalle en tableta y escritorio: nunca se superponen.
+          if (next && selectedRef && breakpoint !== 'compact') update({ ref: null });
+        }}
+      />
     </div>
   );
 }
