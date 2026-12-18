@@ -43,12 +43,14 @@ export interface AssistantDeps {
   readonly catalog: () => { index: CatalogIndex; syncedAt: number | null };
   readonly favorites: { getState(): FavoritesState; replaceState(next: FavoritesState): void };
   readonly telemetry: AssistantTelemetrySink;
-  /** Seudónimo de GA4 del usuario (nunca el correo). */
-  readonly userPseudo: () => string | null;
+  /** Seudónimo de GA4 por defecto (si no se llamó `identify`). */
+  readonly userPseudo?: () => string | null;
   /** Consentimiento de analítica: sin él, el texto no viaja en la telemetría. */
   readonly textConsent: () => boolean;
   readonly now?: () => number;
   readonly newId?: () => string;
+  /** Antes de cada turno (p. ej. reconstruir el intérprete si el catálogo se sincronizó). */
+  readonly prepare?: () => Promise<void>;
 }
 
 interface Pending {
@@ -80,6 +82,7 @@ export class AssistantController {
   private readonly listeners = new Set<Listener>();
   private readonly now: () => number;
   private readonly newId: () => string;
+  private userPseudo: string | null = null;
 
   constructor(private readonly deps: AssistantDeps) {
     this.now = deps.now ?? (() => Date.now());
@@ -88,6 +91,11 @@ export class AssistantController {
   }
 
   getState = (): AssistantViewState => this.view;
+
+  /** Seudónimo de GA4 del usuario (lo calcula la UI al iniciar sesión); null al cerrarla. */
+  identify(userPseudo: string | null): void {
+    this.userPseudo = userPseudo;
+  }
 
   subscribe = (listener: Listener): (() => void) => {
     this.listeners.add(listener);
@@ -105,6 +113,7 @@ export class AssistantController {
 
   /** Mensaje escrito. Si hay una pregunta abierta de texto (referencia, nombre, alias), la responde. */
   async send(text: string): Promise<TurnResult> {
+    await this.deps.prepare?.();
     const t0 = this.now();
     this.say('usuario', text);
     const q = this.pending?.answer.question;
@@ -114,6 +123,7 @@ export class AssistantController {
 
   /** Toque en una opción de la pregunta abierta o en un chip (intención, volver, navegación). */
   async choose(option: QuestionOption): Promise<TurnResult> {
+    await this.deps.prepare?.();
     const t0 = this.now();
     this.say('usuario', option.label);
     const q = this.pending?.answer.question;
@@ -302,7 +312,7 @@ export class AssistantController {
       schema: ASSISTANT_TURN_SCHEMA,
       turn_id: this.newId(),
       conversation_id: this.conversationId,
-      user_pseudo: this.deps.userPseudo(),
+      user_pseudo: this.userPseudo ?? this.deps.userPseudo?.() ?? null,
       at: this.now(),
       input_mode: meta.mode,
       parser: this.deps.parser.id,

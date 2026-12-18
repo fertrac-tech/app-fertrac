@@ -53,6 +53,18 @@ describe('SnapshotCatalogRepository', () => {
     expect((await repo.query({})).total).toBe(3);
   });
 
+  it('view entrega índice, productos y fecha de la copia cargada (sin red), y queda vacía al limpiar', async () => {
+    const fetchAll = vi.fn(async () => products);
+    const repo = new SnapshotCatalogRepository({ fetchAll }, memoryStore({ products, syncedAt: 99 }), () => 100);
+    const view = await repo.view();
+    expect(fetchAll).not.toHaveBeenCalled();
+    expect(view.products).toHaveLength(3);
+    expect(view.syncedAt).toBe(99);
+    expect(view.index.get('B-1')?.name).toBe('BOMBA');
+    await repo.clear();
+    expect((await repo.view()).products).toEqual([]);
+  });
+
   it('clear borra memoria y copia local', async () => {
     const store = memoryStore({ products, syncedAt: 1 });
     const repo = new SnapshotCatalogRepository({ fetchAll: async () => products }, store);

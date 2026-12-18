@@ -15,6 +15,11 @@ export interface AppConfig {
   offlineMaxHours: number;
   /** ID de medición GA4 (G-…); vacío = analítica en memoria (no sale nada del equipo). */
   ga4MeasurementId: string;
+  /**
+   * Asistente guiado del Catálogo (VITE_ASSISTANT_ENABLED). Apagado por defecto; en las pruebas
+   * controladas además se exige `funciones.asistente` del usuario (columna CHAT ASISTENTE, Fase A3).
+   */
+  assistantEnabled: boolean;
 }
 
 type Env = Record<string, string | undefined>;
@@ -32,6 +37,7 @@ export function readConfig(env: Env, version: string): AppConfig {
     version,
     offlineMaxHours: Number(env.VITE_OFFLINE_MAX_HOURS) > 0 ? Number(env.VITE_OFFLINE_MAX_HOURS) : 24,
     ga4MeasurementId: isMeasurementId(env.VITE_GA4_ID) ? env.VITE_GA4_ID.trim() : '',
+    assistantEnabled: /^(1|true|si|sí)$/i.test((env.VITE_ASSISTANT_ENABLED ?? '').trim()),
   };
   if (dataSource === 'appsscript') {
     const missing = [

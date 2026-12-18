@@ -1,5 +1,6 @@
 import { Ga4Analytics } from '@/adapters/analytics/ga4Analytics';
 import { MemoryAnalytics } from '@/adapters/analytics/memoryAnalytics';
+import { RuleIntentParser } from '@/adapters/assistant/ruleIntentParser';
 import { AppsScriptCatalogSource } from '@/adapters/appsScript/catalogSource';
 import { AppsScriptClient } from '@/adapters/appsScript/client';
 import { SnapshotCatalogRepository } from '@/adapters/catalog/snapshotCatalogRepository';
@@ -7,8 +8,12 @@ import { BrowserDeviceIdentity } from '@/adapters/device/browserDeviceIdentity';
 import { GoogleAuthProvider } from '@/adapters/google/googleAuthProvider';
 import { MockAuthProvider, MockCatalogSource, MockDeviceIdentity } from '@/adapters/mock/mockAdapters';
 import { IdbFavoritesRepository, IdbSnapshotStore } from '@/adapters/storage/idbStores';
+import { IdbTelemetryQueue } from '@/adapters/storage/idbTelemetryQueue';
+import { analyticsGranted } from '@/domain/consent';
 import { LocalConsentStore } from '@/adapters/storage/localConsentStore';
 import type { Analytics, AuthProvider, CatalogRepository, CatalogSource, DeviceIdentity } from '@/ports';
+import { AssistantController } from './assistantController';
+import { AssistantRuntime } from './assistantRuntime';
 import type { AppConfig } from './config';
 import { ConsentController } from './consentController';
 import { FavoritesController } from './favoritesController';
@@ -21,6 +26,8 @@ export interface Container {
   favorites: FavoritesController;
   analytics: Analytics;
   consent: ConsentController;
+  /** Asistente guiado; null si VITE_ASSISTANT_ENABLED está apagado. */
+  assistant: AssistantController | null;
 }
 
 /**
@@ -76,5 +83,20 @@ export function createContainer(config: AppConfig): Container {
   const consent = new ConsentController(consentStore, analytics);
   const favorites = new FavoritesController(new IdbFavoritesRepository(`fertrac_v2_favorites${suffix}`), undefined, analytics);
 
-  return { config, catalog, session, favorites, analytics, consent };
+  // Asistente: responde desde la copia local del catálogo (sin red); la telemetría queda en cola local
+  // (A1). El envío a op=asistente_log (A2) se registra aquí después de la Fase 3 del plan v11.1.
+  let assistant: AssistantController | null = null;
+  if (config.assistantEnabled) {
+    const runtime = new AssistantRuntime(catalog, (products) => new RuleIntentParser(products));
+    assistant = new AssistantController({
+      parser: runtime,
+      prepare: () => runtime.prepare(),
+      catalog: () => runtime.current(),
+      favorites,
+      telemetry: new IdbTelemetryQueue(`fertrac_v2_assistant${suffix}`),
+      textConsent: () => analyticsGranted(consent.getState()),
+    });
+  }
+
+  return { config, catalog, session, favorites, analytics, consent, assistant };
 }

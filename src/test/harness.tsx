@@ -99,6 +99,7 @@ export function renderApp(options: Options = {}) {
     config: {
       dataSource: 'mock', appsScriptUrl: '', googleClientId: '', allowedDomain: 'fertrac.com',
       privacyPolicyUrl: options.privacyPolicyUrl ?? '', environmentLabel: '', version: '11.0.0', offlineMaxHours: 24, ga4MeasurementId: '',
+      assistantEnabled: false,
     },
     catalog,
     session: new SessionController(auth, catalog, device),
@@ -109,6 +110,7 @@ export function renderApp(options: Options = {}) {
       analytics,
       () => 1_700_000_000_000,
     ),
+    assistant: null,
   };
 
   const view = render(

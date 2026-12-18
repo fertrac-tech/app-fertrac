@@ -8,7 +8,7 @@ import type { AnalyticsEvent, AnalyticsScreen } from '@/domain/analytics';
 import type { ParseContext, ParseResult } from '@/domain/assistant/rules';
 import type { AssistantTurn } from '@/domain/assistant/telemetry';
 import type { ConsentDecision } from '@/domain/consent';
-import type { CatalogPage, CatalogQuery, Facets } from '@/domain/catalogQuery';
+import type { CatalogIndex, CatalogPage, CatalogQuery, Facets } from '@/domain/catalogQuery';
 import type { FavoritesState } from '@/domain/favorites';
 import type { Product } from '@/domain/product';
 
@@ -50,6 +50,8 @@ export interface CatalogRepository {
   /** Opciones de cada filtro según el texto y los demás filtros activos (facetas dependientes). */
   facets(query?: Pick<CatalogQuery, 'text' | 'filters'>): Promise<Facets>;
   lastSyncedAt(): Promise<number | null>;
+  /** Copia cargada en memoria (índice + productos), sin red: la usa el asistente para responder offline. */
+  view(): Promise<CatalogView>;
   /** Borra todo lo guardado en el dispositivo (acceso revocado o cierre de sesión). */
   clear(): Promise<void>;
 }
@@ -57,6 +59,12 @@ export interface CatalogRepository {
 /** Origen remoto del catálogo completo (Apps Script hoy). */
 export interface CatalogSource {
   fetchAll(): Promise<Product[]>;
+}
+
+export interface CatalogView {
+  index: CatalogIndex;
+  products: readonly Product[];
+  syncedAt: number | null;
 }
 
 export interface CatalogSnapshot {
