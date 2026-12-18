@@ -52,6 +52,11 @@ export class FavoritesController {
     return id;
   }
 
+  /** Reemplaza el estado con el resultado de un comando del asistente (o su deshacer) y lo persiste. */
+  replaceState(next: FavoritesState): void {
+    this.apply(() => next);
+  }
+
   /** Guarda alias y listas de un favorito en una sola operación (hoja "Editar favorito"). */
   saveFavorite(ref: string, alias: string, listIds: readonly string[]): void {
     const wasFavorite = fav.isFavorite(this.state, ref);

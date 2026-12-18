@@ -6,6 +6,7 @@
 import type { AccessCode } from '@/domain/access';
 import type { AnalyticsEvent, AnalyticsScreen } from '@/domain/analytics';
 import type { ParseContext, ParseResult } from '@/domain/assistant/rules';
+import type { AssistantTurn } from '@/domain/assistant/telemetry';
 import type { ConsentDecision } from '@/domain/consent';
 import type { CatalogPage, CatalogQuery, Facets } from '@/domain/catalogQuery';
 import type { FavoritesState } from '@/domain/favorites';
@@ -179,4 +180,9 @@ export interface IntentParser {
   /** Versión que viaja en cada evento de telemetría (reglas o modelo + digest). */
   readonly version: string;
   parse(text: string, ctx: ParseContext): Promise<ParseResult>;
+}
+
+/** Destino de los eventos AssistantTurn (A1: cola local en IndexedDB; A2: envío por lotes a op=asistente_log). */
+export interface AssistantTelemetrySink {
+  emit(turn: AssistantTurn): void;
 }

@@ -19,11 +19,14 @@ import { refKey } from './spelling';
 
 export type AnswerOutcome = 'answered' | 'clarify' | 'no_result' | 'out_of_scope' | 'unknown' | 'action_preview';
 
-/** Vista previa de una acción de favoritos: la UI muestra Confirmar y, al aplicar, Deshacer 8 s. */
+/**
+ * Vista previa de una acción de favoritos: la UI muestra Confirmar y, al aplicar, Deshacer 8 s.
+ * `createList`: "Crear Diferenciales y mover" crea la lista y mueve en un solo paso (un solo deshacer).
+ */
 export type FavoriteAction =
-  | { kind: 'agregar'; refs: string[]; listId: string; listName: string }
+  | { kind: 'agregar'; refs: string[]; listId: string; listName: string; createList?: boolean }
   | { kind: 'crear_lista'; list: string }
-  | { kind: 'mover'; ref: string; listId: string; listName: string }
+  | { kind: 'mover'; ref: string; listId: string; listName: string; createList?: boolean }
   | { kind: 'alias'; ref: string; alias: string; addsFavorite: boolean };
 
 export interface Answer {
@@ -58,9 +61,11 @@ const SPELLING_CORRECTIONS = new Set(['tecleo', 'transposicion', 'fonetica', 're
 const SINGLE_REF: ReadonlySet<IntentName> = new Set(['consultar_precio', 'consultar_inventario', 'alternas', 'favorito_mover', 'favorito_alias']);
 
 type Extra = Partial<Omit<Answer, 'outcome' | 'intent' | 'message'>>;
-const make = (outcome: AnswerOutcome, intent: IntentName | null, message: string, extra: Extra = {}): Answer => ({
+/** Construye una respuesta (también la usa el controlador para turnos que no pasan por el resolver). */
+export const buildAnswer = (outcome: AnswerOutcome, intent: IntentName | null, message: string, extra: Extra = {}): Answer => ({
   outcome, intent, message, products: [], total: 0, query: null, question: null, guided: null, chips: [], notes: [], action: null, ...extra,
 });
+const make = buildAnswer;
 const clarify = (intent: IntentName, state: GuidedState | null, question: GuidedQuestion, extra: Extra = {}, message = question.text) =>
   make('clarify', intent, message, { question, guided: state, ...extra });
 const optionQuestion = (text: string, labels: string[]): GuidedQuestion => ({
