@@ -3,6 +3,10 @@
  * Gate del asistente (plan v1.6, sección 5): mensaje → reglas → resolver → respuesta, contra el golden
  * set y el catálogo congelado (Fuente.xlsx). Escenario de favoritos del golden: listas "Taller Norte"
  * (con 4300907 FULLER) y "Frenos". La falsa corrección (≤ 3 %) se mide en spelling.golden.test.ts.
+ *
+ * Validar la hoja SINONIMOS antes de activar filas: exportarla como TSV (DE, A, ACTIVO) y correr
+ *   GOLDEN_SINONIMOS="Claude outputs/sinonimos.tsv" npx vitest run src/domain/assistant/golden.eval.test.ts --pool=threads
+ * Los gates deben seguir en verde; en consola se listan los aceptados y los rechazados con su motivo.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
@@ -12,6 +16,7 @@ import { addFavorite, createList, emptyFavorites, setFavoriteLists } from '../fa
 import type { Product } from '../product';
 import { formatPrice } from '../text';
 import { parseGolden, type GoldenCase } from './golden';
+import type { RemoteSynonym } from './remoteSynonyms';
 import { resolve, type Answer } from './resolver';
 import { buildRuleIndexes, parseWithRules, type ParseResult } from './rules';
 
@@ -21,6 +26,16 @@ const HAS_FIXTURE = existsSync(resolvePath(EVAL_DIR, 'catalog-fixture.json'));
 const MIN_ACCURACY = 0.95;
 const P95_MS = 150;
 
+/** TSV de la hoja SINONIMOS (encabezado DE, A, ACTIVO); ACTIVO = NO/FALSE/0 se omite. */
+function readSynonymsTsv(path: string | undefined): RemoteSynonym[] {
+  if (!path) return [];
+  const [, ...rows] = readFileSync(resolvePath(process.cwd(), path), 'utf-8').split(/\r?\n/);
+  return rows
+    .map((line) => line.split('\t'))
+    .filter(([de, a, activo]) => de && a && !/^(no|false|0)$/i.test((activo ?? '').trim()))
+    .map(([de, a]) => ({ de: de!, a: a! }));
+}
+
 interface Turn { readonly c: GoldenCase; readonly p: ParseResult; readonly a: Answer; readonly ms: number }
 let turns: Turn[] = [];
 let baseline: { por_intencion?: Record<string, number> } = {};
@@ -29,7 +44,11 @@ beforeAll(() => {
   if (!HAS_FIXTURE) return;
   const products = (JSON.parse(readFileSync(resolvePath(EVAL_DIR, 'catalog-fixture.json'), 'utf-8')) as { products: Product[] }).products;
   baseline = JSON.parse(readFileSync(resolvePath(EVAL_DIR, 'baseline.json'), 'utf-8'));
-  const idx = buildRuleIndexes(products);
+  const idx = buildRuleIndexes(products, readSynonymsTsv(process.env.GOLDEN_SINONIMOS));
+  if (process.env.GOLDEN_SINONIMOS) {
+    console.log('Sinónimos aceptados:', Object.fromEntries(idx.spelling.synonymsAccepted));
+    console.log('Sinónimos rechazados:', idx.spelling.synonymsRejected);
+  }
   const catalog = new CatalogIndex(products);
   let favorites = createList(createList(emptyFavorites(), 'Taller Norte', 'l1', 1), 'Frenos', 'l2', 2);
   favorites = setFavoriteLists(addFavorite(favorites, '4300907', 3), '4300907', ['l1'], 4);

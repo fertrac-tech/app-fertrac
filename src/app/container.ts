@@ -1,5 +1,6 @@
 import { Ga4Analytics } from '@/adapters/analytics/ga4Analytics';
 import { MemoryAnalytics } from '@/adapters/analytics/memoryAnalytics';
+import { RemoteSynonymsCache } from '@/adapters/assistant/remoteSynonymsCache';
 import { RuleIntentParser } from '@/adapters/assistant/ruleIntentParser';
 import { AppsScriptCatalogSource } from '@/adapters/appsScript/catalogSource';
 import { AppsScriptClient } from '@/adapters/appsScript/client';
@@ -89,14 +90,16 @@ export function createContainer(config: AppConfig): Container {
   // Con VITE_ASSISTANT_UPLOAD (A2) la cola se drena a op=asistente_log → spreadsheet ID_CHATBOT_LISTAS.
   let assistant: AssistantController | null = null;
   if (config.assistantEnabled) {
-    const runtime = new AssistantRuntime(catalog, (products) => new RuleIntentParser(products));
     const db = `fertrac_v2_assistant${suffix}`;
+    // Sinónimos de la hoja SINONIMOS: solo con el backend del asistente desplegado (misma bandera).
+    const api = config.assistantUpload ? client : null;
+    const synonyms = api ? new RemoteSynonymsCache(() => api.get({ op: 'asistente_sinonimos' }), db) : undefined;
+    const runtime = new AssistantRuntime(catalog, (products, extra) => new RuleIntentParser(products, extra), synonyms);
     const queue = new IdbTelemetryQueue(db);
     const votes = new IdbFeedbackQueue(db);
     let telemetry: AssistantTelemetrySink = queue;
     let feedback: AssistantFeedbackSink = votes;
-    if (client && config.assistantUpload) {
-      const api = client;
+    if (api) {
       const turnsUp = new AssistantUploader(queue, (turns) => api.get({ op: 'asistente_log', turnos: JSON.stringify(turns) }), (t) => t.turn_id);
       const votesUp = new AssistantUploader(votes, (items) => api.get({ op: 'asistente_feedback', feedback: JSON.stringify(items) }), (f) => f.feedback_id);
       turnsUp.start();

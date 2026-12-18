@@ -4,8 +4,16 @@
  */
 import { CatalogIndex } from '@/domain/catalogQuery';
 import type { ParseContext, ParseResult } from '@/domain/assistant/rules';
+import type { RemoteSynonym } from '@/domain/assistant/remoteSynonyms';
 import type { Product } from '@/domain/product';
 import type { CatalogRepository, IntentParser } from '@/ports';
+
+/** Sinónimos editables (RemoteSynonymsCache): copia local + refresco en segundo plano. */
+export interface SynonymsSource {
+  current(): readonly RemoteSynonym[];
+  load(): Promise<void>;
+  refresh(): Promise<boolean>;
+}
 
 export class AssistantRuntime implements IntentParser {
   private parser: IntentParser;
@@ -13,12 +21,14 @@ export class AssistantRuntime implements IntentParser {
   private syncedAt: number | null = null;
   private version_: string;
   private refreshing: Promise<void> | null = null;
+  private synonymsChanged = false;
 
   constructor(
     private readonly catalog: Pick<CatalogRepository, 'view'>,
-    private readonly makeParser: (products: readonly Product[]) => IntentParser,
+    private readonly makeParser: (products: readonly Product[], synonyms: readonly RemoteSynonym[]) => IntentParser,
+    private readonly synonyms?: SynonymsSource,
   ) {
-    this.parser = makeParser([]);
+    this.parser = makeParser([], []);
     this.version_ = this.parser.version;
   }
 
@@ -35,13 +45,23 @@ export class AssistantRuntime implements IntentParser {
     return { index: this.index, syncedAt: this.syncedAt };
   }
 
-  /** Antes de cada turno: si el catálogo se sincronizó (o se borró), reconstruye el intérprete. */
+  /**
+   * Antes de cada turno: si el catálogo se sincronizó (o se borró) o llegaron sinónimos nuevos,
+   * reconstruye el intérprete. Tras cada sincronización los sinónimos se refrescan en segundo plano
+   * (no demoran la respuesta); si cambian, se aplican en el turno siguiente.
+   */
   prepare(): Promise<void> {
-    this.refreshing ??= this.catalog
-      .view()
-      .then((view) => {
-        if (view.syncedAt === this.syncedAt && view.index === this.index) return;
-        this.parser = this.makeParser(view.products);
+    this.refreshing ??= Promise.all([this.catalog.view(), this.synonyms?.load()])
+      .then(([view]) => {
+        const synced = view.syncedAt !== this.syncedAt || view.index !== this.index;
+        if (synced && this.synonyms && view.syncedAt !== null) {
+          void this.synonyms.refresh().then((changed) => {
+            if (changed) this.synonymsChanged = true;
+          });
+        }
+        if (!synced && !this.synonymsChanged) return;
+        this.synonymsChanged = false;
+        this.parser = this.makeParser(view.products, this.synonyms?.current() ?? []);
         this.version_ = this.parser.version;
         this.index = view.index;
         this.syncedAt = view.syncedAt;

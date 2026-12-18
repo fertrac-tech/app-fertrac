@@ -7,7 +7,8 @@
 //   ASISTENTE_LOG       un turno (AssistantTurn@1) por fila
 //   ASISTENTE_FEEDBACK  un voto 👍/👎 (AssistantFeedback@1) por fila
 //   SINONIMOS           DE | A | ACTIVO | NOTA — los edita el desarrollador; la app los
-//                       descarga al sincronizar (cada cambio se valida con el golden set)
+//                       descarga al sincronizar. Antes de ACTIVO=SI, validar con el golden
+//                       (GOLDEN_SINONIMOS=archivo.tsv npx vitest run golden.eval)
 //
 // Operaciones (después de la autorización de API.gs, con token st1):
 //   op=asistente_log        turnos=<JSON de hasta 50 eventos>
@@ -134,7 +135,8 @@ function normalizarSinonimosAsistente_(filas) {
     const de = norm(f[0]);
     const a = norm(f[1]);
     const activo = !/^(no|false|0)$/i.test(String(f[2] === undefined ? "" : f[2]).trim());
-    if (!activo || !/^[a-z0-9ñ]{2,30}$/.test(de) || !/^[a-z0-9ñ ]{2,40}$/.test(a) || de === a || vistos[de]) return;
+    // Una palabra de letras en cada lado (la app aplica además vetSynonyms: no pisa palabras reservadas ni del catálogo).
+    if (!activo || !/^[a-zñ]{2,30}$/.test(de) || !/^[a-zñ]{2,30}$/.test(a) || de === a || vistos[de]) return;
     vistos[de] = true;
     salida.push({ de: de, a: a });
   });

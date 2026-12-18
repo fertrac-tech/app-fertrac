@@ -15,6 +15,7 @@ import {
   ABBREVIATIONS, CLIENT_COMPANY_WORDS, DOMAIN_WORDS, OUT_OF_SCOPE_SIGNALS, STOPWORDS, SYNONYMS, WEAK_CLIENT_SIGNALS,
   WEAK_NEGOTIATION_SIGNALS,
 } from './lexicon';
+import { vetSynonyms, type RemoteSynonym, type VettedSynonyms } from './remoteSynonyms';
 import { CLOSE_CANDIDATES_GAP, CONFIDENCE_ASK, CONFIDENCE_SURE } from './versions';
 
 // ── Certezas de referencia ─────────────────────────────────────────────────────────────
@@ -218,13 +219,19 @@ export interface SpellingIndex {
   readonly vocabulary: ReadonlyMap<string, number>;
   readonly wordsByLength: ReadonlyMap<number, readonly string[]>;
   readonly phonetic: ReadonlyMap<string, readonly string[]>;
+  /** SYNONYMS del código + sinónimos remotos aceptados (vetSynonyms). */
+  readonly synonyms: ReadonlyMap<string, string>;
+  /** Sinónimos remotos aceptados (subconjunto de `synonyms`). */
+  readonly synonymsAccepted: ReadonlyMap<string, string>;
+  /** Sinónimos remotos rechazados y su motivo (diagnóstico). */
+  readonly synonymsRejected: VettedSynonyms['rejected'];
 }
 
 const words = (text: string | null | undefined): string[] =>
   normalize(text ?? '').split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
 
 /** Se construye una vez por sincronización del catálogo. */
-export function buildSpellingIndex(products: readonly Product[]): SpellingIndex {
+export function buildSpellingIndex(products: readonly Product[], remoteSynonyms: readonly RemoteSynonym[] = []): SpellingIndex {
   const refExact = new Map<string, RefEntry[]>();
   const near = new Map<string, Set<number>>();
   const addRef = (key: string, entry: RefEntry) => {
@@ -264,10 +271,17 @@ export function buildSpellingIndex(products: readonly Product[]): SpellingIndex 
       for (const w of words(field)) addWord(w);
     }
   });
+  const catalogWords = new Set(vocabulary.keys());
   for (const w of DOMAIN_WORDS) addWord(w, 1000);
   for (const [from, to] of Object.entries(SYNONYMS)) {
     addWord(from, 1000);
     addWord(to, 1000);
+  }
+  const vetted = vetSynonyms(remoteSynonyms, (w) => catalogWords.has(w), (w) => vocabulary.has(w));
+  const synonyms = new Map<string, string>(Object.entries(SYNONYMS));
+  for (const [from, to] of vetted.accepted) {
+    synonyms.set(from, to);
+    addWord(from, 1000);
   }
 
   const refByLength = new Map<number, [string, number[]][]>();
@@ -291,6 +305,9 @@ export function buildSpellingIndex(products: readonly Product[]): SpellingIndex 
     vocabulary,
     wordsByLength,
     phonetic,
+    synonyms,
+    synonymsAccepted: vetted.accepted,
+    synonymsRejected: vetted.rejected,
   };
 }
 
@@ -489,7 +506,7 @@ export function analyzeText(input: string, idx: SpellingIndex): SpellResult {
   };
 
   const finishWord = (original: string, value: string, status: TokenResult['status'], certainty: number, candidates: WordCandidate[] = []) => {
-    const synonym = SYNONYMS[value];
+    const synonym = idx.synonyms.get(value);
     if (synonym && synonym !== value) {
       corrections.push({ from: value, to: synonym, type: 'sinonimo' });
       tokens.push({ original, kind: 'palabra', value: synonym, status: 'sinonimo', certainty, candidates });

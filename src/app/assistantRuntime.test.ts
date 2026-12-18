@@ -31,3 +31,30 @@ describe('AssistantRuntime', () => {
     expect(runtime.current().syncedAt).toBeNull();
   });
 });
+
+describe('AssistantRuntime · sinónimos remotos', () => {
+  it('refresca tras sincronizar sin demorar el turno y aplica los nuevos en el siguiente', async () => {
+    const products = [makeProduct({ ref: 'C-3030', name: 'CAMARA DE FRENO', brand: 'BENDIX' })];
+    const view: CatalogView = { index: new CatalogIndex(products), products, syncedAt: 10 };
+    let rows: { de: string; a: string }[] = [];
+    let release!: (changed: boolean) => void;
+    const synonyms = {
+      current: () => rows,
+      load: vi.fn(async () => undefined),
+      refresh: vi.fn(() => new Promise<boolean>((r) => (release = r))),
+    };
+    const runtime = new AssistantRuntime({ view: async () => view }, (p, s) => new RuleIntentParser(p, s), synonyms);
+    await runtime.prepare();
+    expect(synonyms.refresh).toHaveBeenCalledTimes(1);
+    expect(runtime.version).not.toContain('+syn@');
+
+    rows = [{ de: 'bolsa', a: 'camara' }];
+    release(true);
+    await Promise.resolve();
+    await runtime.prepare();
+    expect(runtime.version).toMatch(/\+syn@1\./);
+    const r = await runtime.parse('bolsa de freno', { lists: [] });
+    expect(r.spelling.text).toBe('camara de freno');
+    expect(synonyms.refresh).toHaveBeenCalledTimes(1);
+  });
+});

@@ -4,6 +4,7 @@
  * intención por palabras clave → entidades y referencias → huecos. El LLM de la Fase A4 cumplirá el
  * mismo contrato (ParseResult) y se mide contra el mismo golden set.
  */
+import type { RemoteSynonym } from './remoteSynonyms';
 import type { Product } from '../product';
 import { normalize } from '../text';
 import { buildEntityIndex, extractEntities, type EntityFilters, type EntityIndex } from './entities';
@@ -24,8 +25,8 @@ export interface RuleIndexes {
 }
 
 /** Se construye una vez por sincronización del catálogo. */
-export function buildRuleIndexes(products: readonly Product[]): RuleIndexes {
-  return { spelling: buildSpellingIndex(products), entities: buildEntityIndex(products) };
+export function buildRuleIndexes(products: readonly Product[], remoteSynonyms: readonly RemoteSynonym[] = []): RuleIndexes {
+  return { spelling: buildSpellingIndex(products, remoteSynonyms), entities: buildEntityIndex(products) };
 }
 
 export interface ParseContext {

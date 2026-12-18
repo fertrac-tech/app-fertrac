@@ -21,8 +21,9 @@ export interface AppConfig {
    */
   assistantEnabled: boolean;
   /**
-   * Envío de los turnos del asistente a op=asistente_log (VITE_ASSISTANT_UPLOAD). Encenderlo solo
-   * cuando gs/Assistant.gs esté desplegado: un backend anterior responde a la op con el catálogo.
+   * Backend del asistente desplegado (VITE_ASSISTANT_UPLOAD): envía turnos y votos (op=asistente_log,
+   * asistente_feedback) y descarga la hoja SINONIMOS (op=asistente_sinonimos). Encenderlo solo con
+   * gs/Assistant.gs desplegado: un backend anterior responde a esas op con el catálogo completo.
    */
   assistantUpload: boolean;
 }
