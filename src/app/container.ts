@@ -11,9 +11,10 @@ import { IdbFavoritesRepository, IdbSnapshotStore } from '@/adapters/storage/idb
 import { IdbTelemetryQueue } from '@/adapters/storage/idbTelemetryQueue';
 import { analyticsGranted } from '@/domain/consent';
 import { LocalConsentStore } from '@/adapters/storage/localConsentStore';
-import type { Analytics, AuthProvider, CatalogRepository, CatalogSource, DeviceIdentity } from '@/ports';
+import type { Analytics, AssistantTelemetrySink, AuthProvider, CatalogRepository, CatalogSource, DeviceIdentity } from '@/ports';
 import { AssistantController } from './assistantController';
 import { AssistantRuntime } from './assistantRuntime';
+import { AssistantUploader } from './assistantUploader';
 import type { AppConfig } from './config';
 import { ConsentController } from './consentController';
 import { FavoritesController } from './favoritesController';
@@ -42,10 +43,11 @@ export function createContainer(config: AppConfig): Container {
   let auth: AuthProvider;
   let device: DeviceIdentity;
   let source: CatalogSource;
+  let client: AppsScriptClient | null = null;
 
   if (config.dataSource === 'appsscript') {
     device = new BrowserDeviceIdentity();
-    const client = new AppsScriptClient({
+    client = new AppsScriptClient({
       baseUrl: config.appsScriptUrl,
       appVersion: config.version,
       device,
@@ -56,7 +58,7 @@ export function createContainer(config: AppConfig): Container {
       clientId: config.googleClientId,
       allowedDomain: config.allowedDomain,
       // SEC-01: el ID token de Google se canjea en el backend por un token de dispositivo firmado.
-      exchange: (idToken, integrity) => client.createSession(idToken, integrity),
+      exchange: (idToken, integrity) => client!.createSession(idToken, integrity),
     });
     source = new AppsScriptCatalogSource(client);
   } else {
@@ -83,17 +85,32 @@ export function createContainer(config: AppConfig): Container {
   const consent = new ConsentController(consentStore, analytics);
   const favorites = new FavoritesController(new IdbFavoritesRepository(`fertrac_v2_favorites${suffix}`), undefined, analytics);
 
-  // Asistente: responde desde la copia local del catálogo (sin red); la telemetría queda en cola local
-  // (A1). El envío a op=asistente_log (A2) se registra aquí después de la Fase 3 del plan v11.1.
+  // Asistente: responde desde la copia local del catálogo (sin red); la telemetría queda en cola local.
+  // Con VITE_ASSISTANT_UPLOAD (A2) la cola se drena a op=asistente_log → spreadsheet ID_CHATBOT_LISTAS.
   let assistant: AssistantController | null = null;
   if (config.assistantEnabled) {
     const runtime = new AssistantRuntime(catalog, (products) => new RuleIntentParser(products));
+    const queue = new IdbTelemetryQueue(`fertrac_v2_assistant${suffix}`);
+    let telemetry: AssistantTelemetrySink = queue;
+    if (client && config.assistantUpload) {
+      const api = client;
+      const uploader = new AssistantUploader(queue, (turns) =>
+        api.get({ op: 'asistente_log', turnos: JSON.stringify(turns) }),
+      );
+      uploader.start();
+      telemetry = {
+        emit: (turn) => {
+          queue.emit(turn);
+          void queue.flush().then(() => uploader.notify());
+        },
+      };
+    }
     assistant = new AssistantController({
       parser: runtime,
       prepare: () => runtime.prepare(),
       catalog: () => runtime.current(),
       favorites,
-      telemetry: new IdbTelemetryQueue(`fertrac_v2_assistant${suffix}`),
+      telemetry,
       textConsent: () => analyticsGranted(consent.getState()),
     });
   }

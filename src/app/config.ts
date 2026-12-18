@@ -20,6 +20,11 @@ export interface AppConfig {
    * controladas además se exige `funciones.asistente` del usuario (columna CHAT ASISTENTE, Fase A3).
    */
   assistantEnabled: boolean;
+  /**
+   * Envío de los turnos del asistente a op=asistente_log (VITE_ASSISTANT_UPLOAD). Encenderlo solo
+   * cuando gs/Assistant.gs esté desplegado: un backend anterior responde a la op con el catálogo.
+   */
+  assistantUpload: boolean;
 }
 
 type Env = Record<string, string | undefined>;
@@ -38,6 +43,7 @@ export function readConfig(env: Env, version: string): AppConfig {
     offlineMaxHours: Number(env.VITE_OFFLINE_MAX_HOURS) > 0 ? Number(env.VITE_OFFLINE_MAX_HOURS) : 24,
     ga4MeasurementId: isMeasurementId(env.VITE_GA4_ID) ? env.VITE_GA4_ID.trim() : '',
     assistantEnabled: /^(1|true|si|sí)$/i.test((env.VITE_ASSISTANT_ENABLED ?? '').trim()),
+    assistantUpload: /^(1|true|si|sí)$/i.test((env.VITE_ASSISTANT_UPLOAD ?? '').trim()),
   };
   if (dataSource === 'appsscript') {
     const missing = [

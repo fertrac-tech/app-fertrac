@@ -100,6 +100,12 @@ function manejarPeticion_(params) {
     return obj;
   };
 
+  // ── 1b. Asistente guiado: op=asistente_log | asistente_feedback | asistente_sinonimos ──
+  // Todo va al spreadsheet CONFIG.ID_CHATBOT_LISTAS (gs/Assistant.gs). Solo este script escribe allí.
+  if (params.op && String(params.op).indexOf("asistente_") === 0) {
+    return jsonRes_(conSesion(atenderAsistente_(params, emailToken)));
+  }
+
   // ── 2. Imagen: ?img=FILE_ID ──
   // Render: se devuelve la URL pública de la miniatura de Drive (thumbnail),
   // NO el binario en base64. La app la usa directo en <img src>, evitando
