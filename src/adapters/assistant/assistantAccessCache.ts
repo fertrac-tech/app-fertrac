@@ -24,6 +24,8 @@ export class AssistantAccessCache implements AssistantAccess {
   private value: Stored | null = null;
   private loaded: Promise<void> | null = null;
   private inFlight: Promise<void> | null = null;
+  /** Último intento por correo (con o sin respuesta válida): el límite de 10 min aplica también a los fallos. */
+  private readonly attempts = new Map<string, number>();
   private readonly listeners = new Set<() => void>();
 
   constructor(
@@ -54,6 +56,9 @@ export class AssistantAccessCache implements AssistantAccess {
     await this.load();
     const v = this.value;
     if (v && v.email === email && this.now() - v.at < ACCESS_REFRESH_MS) return;
+    const last = this.attempts.get(email);
+    if (last !== undefined && this.now() - last < ACCESS_REFRESH_MS) return;
+    this.attempts.set(email, this.now());
     try {
       const body = (await this.fetchAccess()) as { asistente?: unknown } | null;
       if (typeof body?.asistente !== 'boolean') return;

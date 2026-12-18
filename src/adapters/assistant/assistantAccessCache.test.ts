@@ -54,4 +54,18 @@ describe('AssistantAccessCache', () => {
     await cache.refresh('ana@fertrac.com');
     expect(cache.isEnabled('ana@fertrac.com')).toBe(false);
   });
+
+  it('backend sin la op o sin red: tampoco consulta más de una vez cada 10 min', async () => {
+    let clock = 0;
+    const fetch = vi.fn(async () => ({ data: [] }));
+    const cache = new AssistantAccessCache(fetch, db(), () => clock);
+    await cache.refresh('ana@fertrac.com');
+    await cache.refresh('ana@fertrac.com');
+    clock += ACCESS_REFRESH_MS - 1;
+    await cache.refresh('ana@fertrac.com');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    clock += 1;
+    await cache.refresh('ana@fertrac.com');
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
 });
