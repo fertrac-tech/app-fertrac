@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { FILTER_PARAM } from './catalogParams';
+import { AssistantLauncher } from '../assistant/AssistantLauncher';
 import { normalizeSearchTerm } from '@/domain/analytics';
 import { CONDITION_LABEL, FILTER_KEYS, filterValues, type Facets, type FilterKey } from '@/domain/catalogQuery';
 import { isFavorite } from '@/domain/favorites';
@@ -22,12 +24,12 @@ export const TOP_MATCH_HIGHLIGHT_MS = 10_000;
 
 /** Nombre de cada filtro en la URL y en pantalla. */
 const FILTERS: Record<FilterKey, { param: string; label: string; all: string; plural: string }> = {
-  line: { param: 'linea', label: 'Línea', all: 'Todas', plural: 'seleccionadas' },
-  brand: { param: 'marca', label: 'Marca', all: 'Todas', plural: 'seleccionadas' },
-  category: { param: 'categoria', label: 'Categoría', all: 'Todas', plural: 'seleccionadas' },
-  subcategory: { param: 'subcategoria', label: 'Subcategoría', all: 'Todas', plural: 'seleccionadas' },
-  type: { param: 'tipo', label: 'Tipo Prod', all: 'Todos', plural: 'seleccionados' },
-  condition: { param: 'condicion', label: 'Condición', all: 'Todas', plural: 'seleccionadas' },
+  line: { param: FILTER_PARAM.line, label: 'Línea', all: 'Todas', plural: 'seleccionadas' },
+  brand: { param: FILTER_PARAM.brand, label: 'Marca', all: 'Todas', plural: 'seleccionadas' },
+  category: { param: FILTER_PARAM.category, label: 'Categoría', all: 'Todas', plural: 'seleccionadas' },
+  subcategory: { param: FILTER_PARAM.subcategory, label: 'Subcategoría', all: 'Todas', plural: 'seleccionadas' },
+  type: { param: FILTER_PARAM.type, label: 'Tipo Prod', all: 'Todos', plural: 'seleccionados' },
+  condition: { param: FILTER_PARAM.condition, label: 'Condición', all: 'Todas', plural: 'seleccionadas' },
 };
 
 /** Filtros visibles en el catálogo. "Línea" se retiró de la interfaz (se ignora también en la URL). */
@@ -273,6 +275,8 @@ export function CatalogScreen() {
       )}
 
       {editing && editingProduct && <EditFavoriteSheet product={editingProduct} onClose={() => setEditing(null)} />}
+
+      <AssistantLauncher />
     </div>
   );
 }

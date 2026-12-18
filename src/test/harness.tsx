@@ -4,6 +4,9 @@ import { ConsentController } from '@/app/consentController';
 import { CONSENT_VERSION } from '@/domain/consent';
 import { SnapshotCatalogRepository } from '@/adapters/catalog/snapshotCatalogRepository';
 import { MockCatalogSource } from '@/adapters/mock/mockAdapters';
+import { RuleIntentParser } from '@/adapters/assistant/ruleIntentParser';
+import { AssistantController } from '@/app/assistantController';
+import { AssistantRuntime } from '@/app/assistantRuntime';
 import type { Container } from '@/app/container';
 import { FavoritesController } from '@/app/favoritesController';
 import { SessionController } from '@/app/sessionController';
@@ -52,6 +55,8 @@ interface Options {
   systemDark?: boolean;
   /** Decisión de privacidad guardada; por defecto ya aceptada (el aviso no estorba las demás pruebas). */
   consent?: 'pending' | 'granted' | 'denied';
+  /** Asistente guiado encendido (VITE_ASSISTANT_ENABLED), armado como en el contenedor real. */
+  assistant?: boolean;
 }
 
 export function renderApp(options: Options = {}) {
@@ -99,7 +104,7 @@ export function renderApp(options: Options = {}) {
     config: {
       dataSource: 'mock', appsScriptUrl: '', googleClientId: '', allowedDomain: 'fertrac.com',
       privacyPolicyUrl: options.privacyPolicyUrl ?? '', environmentLabel: '', version: '11.0.0', offlineMaxHours: 24, ga4MeasurementId: '',
-      assistantEnabled: false,
+      assistantEnabled: Boolean(options.assistant),
     },
     catalog,
     session: new SessionController(auth, catalog, device),
@@ -110,7 +115,7 @@ export function renderApp(options: Options = {}) {
       analytics,
       () => 1_700_000_000_000,
     ),
-    assistant: null,
+    assistant: options.assistant ? assistantFor(catalog, favorites) : null,
   };
 
   const view = render(
@@ -119,4 +124,16 @@ export function renderApp(options: Options = {}) {
     </ContainerProvider>,
   );
   return { ...view, container, saved, analytics };
+}
+
+function assistantFor(catalog: SnapshotCatalogRepository, favorites: FavoritesController): AssistantController {
+  const runtime = new AssistantRuntime(catalog, (products) => new RuleIntentParser(products));
+  return new AssistantController({
+    parser: runtime,
+    prepare: () => runtime.prepare(),
+    catalog: () => runtime.current(),
+    favorites,
+    telemetry: { emit: () => undefined },
+    textConsent: () => false,
+  });
 }

@@ -82,7 +82,9 @@ export function resolve(parse: ParseResult, ctx: ResolveContext): Answer {
 
   const notes: string[] = [];
   const s = parse.spelling;
-  if (s.corrections.some((c) => SPELLING_CORRECTIONS.has(c.type)) && s.text !== s.typed) notes.push(correctionNote(s.typed, s.text));
+  // Corrección visible palabra por palabra: "Mostrando resultados para precio (escribiste presio)".
+  const fixes = s.corrections.filter((c) => SPELLING_CORRECTIONS.has(c.type) && c.from !== c.to);
+  if (fixes.length) notes.push(correctionNote(fixes.map((c) => c.from).join(', '), fixes.map((c) => c.to).join(', ')));
   if (parse.scopeNote) notes.push(scopeNoteText(parse.scopeNote));
   const withNotes = (a: Answer): Answer => (notes.length ? { ...a, notes: [...notes, ...a.notes] } : a);
   const listNames = ctx.favorites.lists.map((l) => l.name);

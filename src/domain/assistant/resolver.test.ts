@@ -85,7 +85,7 @@ describe('precio e inventario', () => {
     expect(ask('precio').question?.kind).toBe('pedir_ref');
   });
   it('corrección visible: "Mostrando resultados para … (escribiste …)"', () => {
-    expect(ask('presio de la K3367').notes.join(' ')).toMatch(/Mostrando resultados para precio de la k3367 \(escribiste presio de la k3367\)/);
+    expect(ask('presio de la K3367').notes).toEqual(['Mostrando resultados para precio (escribiste presio)']);
   });
 });
 

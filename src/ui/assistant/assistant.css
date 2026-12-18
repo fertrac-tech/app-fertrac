@@ -1,0 +1,277 @@
+/* Asistente guiado del Catálogo: globo flotante + hoja (móvil) o panel de 380 px (≥ 600 px). */
+.assistant-fab {
+  position: fixed;
+  z-index: 40;
+  right: calc(16px + var(--safe-right, 0px));
+  bottom: calc(64px + var(--safe-bottom) + 16px); /* encima de la barra inferior (64 px) */
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--action-bg);
+  color: var(--action-fg);
+  box-shadow: var(--glass-shadow);
+  cursor: pointer;
+}
+.assistant-fab:focus-visible {
+  outline: 3px solid var(--brand-primary);
+  outline-offset: 3px;
+}
+
+.assistant-backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  background: var(--scrim);
+}
+
+.assistant {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+.assistant[data-layout='sheet'] {
+  width: 100%;
+  height: min(88dvh, 720px);
+  padding-bottom: var(--safe-bottom);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.assistant[data-layout='panel'] {
+  position: fixed;
+  z-index: 45;
+  right: calc(24px + var(--safe-right, 0px));
+  bottom: calc(24px + var(--safe-bottom));
+  width: 380px;
+  height: min(640px, calc(100dvh - 48px));
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--glass-shadow);
+  overflow: hidden;
+}
+
+.assistant__head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 12px 12px 16px;
+  border-bottom: 1px solid var(--border-default);
+}
+.assistant__grip {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 40px;
+  height: 4px;
+  margin-left: -20px;
+  border-radius: var(--radius-pill);
+  background: var(--border-default);
+}
+.assistant__badge {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background: var(--brand-primary-soft);
+  color: var(--brand-primary-strong);
+}
+.assistant__title {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.assistant__title h2 {
+  font-size: 16px;
+  font-weight: 700;
+}
+.assistant__title span {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.assistant__log {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 12px;
+  background: var(--bg-app);
+}
+.assistant__msg {
+  max-width: 88%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.assistant__msg p {
+  white-space: pre-line;
+}
+.assistant__msg--user {
+  align-self: flex-end;
+  background: var(--brand-primary-soft);
+  border-bottom-right-radius: 4px;
+}
+.assistant__msg--bot {
+  align-self: flex-start;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-bottom-left-radius: 4px;
+}
+.assistant__msg--bot[data-outcome='out_of_scope'] {
+  border-color: var(--stock-low);
+}
+.assistant__note {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.assistant__products {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+}
+.assistant__product {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.assistant__product:hover,
+.assistant__product:focus-visible {
+  border-color: var(--brand-ui);
+}
+.assistant__product-ref {
+  font-size: 13px;
+  font-weight: 700;
+}
+.assistant__product-name {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.assistant__product-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.assistant__more {
+  align-self: flex-start;
+  border: 0;
+  background: none;
+  color: var(--brand-primary-strong);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.assistant__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.assistant__chip {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.assistant__chip:hover:not(:disabled),
+.assistant__chip:focus-visible {
+  border-color: var(--brand-ui);
+  background: var(--brand-primary-soft);
+}
+.assistant__actions {
+  display: flex;
+  gap: 8px;
+}
+.assistant__actions .btn {
+  flex: 1;
+}
+
+.assistant__undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border-default);
+  background: var(--stock-ok-soft);
+  color: var(--stock-ok);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.assistant__composer {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border-default);
+  background: var(--bg-surface);
+}
+.assistant__composer input {
+  flex: 1;
+  min-width: 0;
+  height: var(--touch);
+  padding: 0 14px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 15px; /* ≥ 16 px evitaría el zoom de iOS, pero el diseño usa 15 en campos */
+  outline: 0;
+}
+.assistant__composer input:focus {
+  border-color: var(--brand-primary);
+}
+.assistant__send {
+  display: grid;
+  place-items: center;
+  width: var(--touch);
+  height: var(--touch);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--action-bg);
+  color: var(--action-fg);
+  cursor: pointer;
+}
+.assistant__send:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (min-width: 600px) {
+  .assistant-fab {
+    right: calc(24px + var(--safe-right, 0px));
+    bottom: calc(24px + var(--safe-bottom));
+  }
+}

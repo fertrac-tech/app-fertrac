@@ -149,6 +149,14 @@ export class AssistantController {
     return result;
   }
 
+  /** Descarta la vista previa o la pregunta pendiente (botón "Cancelar"). */
+  cancel(): void {
+    if (!this.pending) return;
+    this.pending = null;
+    this.say('asistente', 'Listo, no hice cambios.');
+    this.notify();
+  }
+
   /** Deshace la última acción confirmada (8 s). Un deshacer es señal de error del asistente. */
   undo(): UndoResult | { ok: false; message: string } {
     const t0 = this.now();
