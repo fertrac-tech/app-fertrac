@@ -371,6 +371,24 @@ function huellaDispositivo_(params) {
   return (_aclTxt_(params.plat) + "|" + _aclTxt_(params.modelo)).slice(0, 160);
 }
 
+// Huella COMPARABLE para las alertas (no se muestra): evita falsos positivos de un mismo equipo.
+//  · Familia: APP (APK) o WEB. Pestaña del navegador (web-*) y PWA instalada (pwa-*) del mismo
+//    origen comparten device_id, así que cuentan como la MISMA familia.
+//  · Sin versiones: "Chrome/159" → "chrome", "Windows NT 10.0" → "windows nt", "android 17" → "android".
+//    Una actualización automática del navegador o del sistema ya no cambia la huella.
+// Sigue alertando si el mismo device_id aparece con otro sistema, navegador o modelo de equipo.
+function huellaComparable_(params) {
+  const plat = _aclTxt_(params.plat).toLowerCase();
+  const familia = plat.indexOf("app-") === 0 ? "APP" : "WEB";
+  const modelo = _aclTxt_(params.modelo)
+    .replace(/\/[\d._]+/g, "")
+    .replace(/\b(android|ios|windows nt|mac os x|iphone os)\s*[\d._]+/gi, "$1")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+  return (familia + "|" + modelo).slice(0, 160);
+}
+
 function vigilarUsoDispositivo_(email, device, params, esInicioSesion) {
   try {
     const cfg = CONFIG.ALERTAS_DISPOSITIVO;
@@ -388,7 +406,7 @@ function vigilarUsoDispositivo_(email, device, params, esInicioSesion) {
     r.em = limpiar(r.em); r.fp = limpiar(r.fp);
     r.ses = (r.ses || []).filter(function (t) { return ahora - t < ventanaMs; });
 
-    const huella = huellaDispositivo_(params);
+    const huella = huellaComparable_(params);
     r.em[email] = ahora;
     r.fp[huella] = ahora;
     if (esInicioSesion) r.ses.push(ahora);
@@ -404,6 +422,13 @@ function vigilarUsoDispositivo_(email, device, params, esInicioSesion) {
   }
 }
 
+// ¿Este tipo de alerta bloquea el dispositivo? AUTO_BLOQUEAR_TIPOS manda; el booleano
+// AUTO_BLOQUEAR (configuración anterior) se respeta solo si la lista no existe.
+function debeAutoBloquear_(cfg, tipo) {
+  if (Array.isArray(cfg.AUTO_BLOQUEAR_TIPOS)) return cfg.AUTO_BLOQUEAR_TIPOS.indexOf(tipo) >= 0;
+  return cfg.AUTO_BLOQUEAR === true;
+}
+
 function emitirAlertaDispositivo_(tipo, detalle, email, device) {
   const cfg = CONFIG.ALERTAS_DISPOSITIVO;
   const cache = CacheService.getScriptCache();
@@ -415,7 +440,7 @@ function emitirAlertaDispositivo_(tipo, detalle, email, device) {
   registrarLog_("warn", "backend", "alerta_disp", "ALERTA " + tipo + " " + email + " …" + codigo, "", detalle.slice(0, 500), email);
 
   let bloqueado = false;
-  if (cfg.AUTO_BLOQUEAR) bloqueado = bloquearDispositivoPorAlerta_(device, tipo);
+  if (debeAutoBloquear_(cfg, tipo)) bloqueado = bloquearDispositivoPorAlerta_(device, tipo);
   registrarAlertaEnHoja_(tipo, email, device, detalle, bloqueado ? "BLOQUEADO automáticamente" : "Pendiente de revisión");
 
   try {

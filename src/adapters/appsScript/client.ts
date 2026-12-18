@@ -15,7 +15,9 @@ export interface AppsScriptClientOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
-const BUSY = 'temporalmente_ocupado';
+/** Fallas transitorias del backend: se reintentan con espera exponencial.
+ *  `acl_no_disponible` lo enviaban backends anteriores en la ruta de datos (hoy llega como ocupado). */
+const BUSY_CODES: readonly string[] = ['temporalmente_ocupado', 'acl_no_disponible'];
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 interface SessionPayload {
@@ -67,7 +69,7 @@ export class AppsScriptClient {
       try {
         return await run();
       } catch (error) {
-        const busy = error instanceof ApiError && error.code === BUSY;
+        const busy = error instanceof ApiError && BUSY_CODES.includes(error.code);
         if (!busy || attempt >= busyRetries) throw error;
         await sleep(800 * 2 ** attempt);
       }

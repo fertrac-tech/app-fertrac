@@ -93,7 +93,8 @@ function manejarPeticion_(params) {
   }
 
   if (estado !== 'ok') {
-    return jsonError_(estado);
+    // Falla transitoria al leer las hojas de la ACL: la app reintenta con espera (no es un rechazo).
+    return jsonError_(estado === 'acl_no_disponible' ? 'temporalmente_ocupado' : estado);
   }
   const conSesion = function (obj) {
     if (sesionRotada) obj.sesion = sesionRotada;

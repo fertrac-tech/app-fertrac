@@ -10,6 +10,7 @@ const CONFIG = {
   ID_BASE_MOTOR:    "14r84ELwmkS5CDWM5dig9ceo9vVs7elKBsSK_SMtFEBs",
   ID_LISTA_PRECIOS: "1oR30UtG0ZBqOzc8_lXN2XmFz6V32S9hvpI5xh1sHGps",
   ID_CATEGORIAS: "1n7XLvqxtZX7RV675469BXR6rdmg0VarcC3woU0WX5oA",
+  ID_CHATBOT_LISTAS: "1KE5LH6FWeZVSCpc2rD6dJGGnGkywQzOpfClIqftnImo",
 
   // ── Nombres de hojas ──
   SHEET_MOTOR:      "Hoja2",
@@ -100,7 +101,10 @@ const CONFIG = {
     VENTANA_MIN: 60,              // ventana de observación por device_id
     MAX_SESIONES_VENTANA: 6,      // inicios de sesión permitidos en la ventana
     REENVIO_HORAS: 6,             // no repetir la misma alerta antes de este plazo
-    AUTO_BLOQUEAR: true          // true = marca el dispositivo BLOQUEADO al alertar
+    // Tipos de alerta que marcan el dispositivo BLOQUEADO. Los demás quedan "Pendiente de revisión".
+    // Solo correos_distintos prueba uso compartido; huellas_distintas y sesiones_excesivas
+    // daban falsos positivos (pestaña + PWA del mismo PC, actualización de Chrome).
+    AUTO_BLOQUEAR_TIPOS: ["correos_distintos"]
   },
 
   // ── Play Integrity para la APK (SEC-02.3) — APAGADO ──

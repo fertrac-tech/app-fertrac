@@ -323,7 +323,12 @@ function resolverEstadoAcl_(acl, email, azp, params) {
 // Exige la columna ESTADO: una fila sin ESTADO se leería como ACTIVO y concedería acceso.
 function registrarUsuarioPendiente_(email, canal) {
   const lock = LockService.getUserLock();
-  if (!lock.tryLock(3000)) return null;
+  if (!lock.tryLock(3000)) {
+    // Otra ejecución tiene el lock (ráfaga del arranque o registro de otro usuario):
+    // se relee la hoja; si la fila aún no existe se responde PENDIENTE, nunca "no autorizado".
+    const yaOtro = (leerUsuariosAcl_(true) || {})[email];
+    return yaOtro || { canal: canal, estado: "PENDIENTE", enCurso: true };
+  }
   try {
     const actual = leerUsuariosAcl_(true) || {};
     if (actual[email]) return actual[email];
@@ -376,11 +381,20 @@ function _validacionLista_(sh, col, valores) {
 // Registra (email, device) como PENDIENTE y avisa a los aprobadores.
 // Las peticiones del arranque llegan en ráfaga (catálogo + fotos), así que se
 // serializa con getUserLock y se relee la hoja sin caché antes de insertar.
+// El web app corre como USER_DEPLOYING: ese lock es el MISMO para todos los usuarios,
+// por eso dentro del lock solo se escribe la fila; el correo se envía después.
+// Si otra petición tiene el lock, NO es una falla de la ACL: se relee la hoja y, si la fila
+// aún no existe, se responde como PENDIENTE (la otra ejecución la está creando).
 function registrarDispositivo_(email, device, canal, azp, params, usuarioPendiente) {
   const lock = LockService.getUserLock();
-  if (!lock.tryLock(3000)) return null;
+  if (!lock.tryLock(3000)) {
+    const yaOtro = ((leerDispositivosAcl_(true) || {})[email] || []).filter(function (x) { return x.id === device; })[0];
+    registrarLog_("info", "backend", "acl", "Registro en curso (lock ocupado) " + email + " " + canal + " …" + device.slice(-6), "", "", email);
+    return yaOtro || { id: device, canal: canal, estado: "PENDIENTE", fila: 0, enCurso: true };
+  }
+  let nuevo = null, sh = null;
   try {
-    const sh = hojaDispositivos_(true);
+    sh = hojaDispositivos_(true);
     const actual = leerDispositivosAcl_(true) || {};
     const ya = (actual[email] || []).filter(function (x) { return x.id === device; })[0];
     if (ya) return ya;
@@ -392,16 +406,16 @@ function registrarDispositivo_(email, device, canal, azp, params, usuarioPendien
       ahora, ahora, "PENDIENTE", "", "", "", _aclCelda_(azp, 100), _aclCelda_(huellaDispositivo_(params), 160)
     ]);
     SpreadsheetApp.flush();
-    const fila = sh.getLastRow();
     cacheRemoveGrande_(CacheService.getScriptCache(), ACL_CACHE_DISP);
-    notificarDispositivoNuevo_(email, device, canal, params, sh, !!usuarioPendiente);
-    return { id: device, canal: canal, estado: "PENDIENTE", fila: fila };
+    nuevo = { id: device, canal: canal, estado: "PENDIENTE", fila: sh.getLastRow() };
   } catch (err) {
     console.warn("registrarDispositivo_: " + err.message);
     return null;
   } finally {
     lock.releaseLock();
   }
+  notificarDispositivoNuevo_(email, device, canal, params, sh, !!usuarioPendiente);   // fuera del lock
+  return nuevo;
 }
 
 // Correo URGENTE al aprobador con el código del dispositivo (el usuario NO lo ve).
@@ -506,8 +520,9 @@ function marcarUsoDispositivo_(d, params) {
     const cache = CacheService.getScriptCache();
     const k = "acl_uso_" + d.id;
     const huella = _aclCelda_(huellaDispositivo_(params || {}), 160);
-    if (cache.get(k) === huella) return;                       // misma huella dentro de la hora
-    cache.put(k, huella, ACL_TTL_USO);
+    const comparable = huellaComparable_(params || {});            // pestaña y PWA del mismo equipo = misma
+    if (cache.get(k) === comparable) return;                      // misma huella dentro de la hora
+    cache.put(k, comparable, ACL_TTL_USO);
     const sh = hojaDispositivos_(false);
     if (!sh || d.fila > sh.getLastRow()) { cacheRemoveGrande_(cache, ACL_CACHE_DISP); return; }
     if (_aclTxt_(sh.getRange(d.fila, DC.DEVICE_ID).getValue()) !== d.id) {

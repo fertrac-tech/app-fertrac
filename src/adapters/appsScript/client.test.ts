@@ -84,6 +84,22 @@ describe('AppsScriptClient', () => {
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
+  it('reintenta acl_no_disponible (backend anterior) en datos y en el inicio de sesión', async () => {
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json({ error: 'acl_no_disponible' }))
+      .mockResolvedValueOnce(json({ data: [] }));
+    await expect(makeClient(fetchFn).get()).resolves.toEqual({ data: [] });
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+
+    const sesion = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json({ error: 'acl_no_disponible' }))
+      .mockResolvedValueOnce(json({ sesion: { token: 'st1.x', exp: 1 } }));
+    await expect(makeClient(sesion).createSession('id')).resolves.toMatchObject({ token: 'st1.x' });
+    expect(sesion).toHaveBeenCalledTimes(2);
+  });
+
   it('se rinde tras agotar los reintentos', async () => {
     const fetchFn = vi.fn<typeof fetch>(async () => json({ error: 'temporalmente_ocupado' }));
     await expect(makeClient(fetchFn).get()).rejects.toMatchObject({ code: 'temporalmente_ocupado' });
