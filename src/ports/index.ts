@@ -5,6 +5,7 @@
  */
 import type { AccessCode } from '@/domain/access';
 import type { AnalyticsEvent, AnalyticsScreen } from '@/domain/analytics';
+import type { ParseContext, ParseResult } from '@/domain/assistant/rules';
 import type { ConsentDecision } from '@/domain/consent';
 import type { CatalogPage, CatalogQuery, Facets } from '@/domain/catalogQuery';
 import type { FavoritesState } from '@/domain/favorites';
@@ -165,4 +166,17 @@ export interface Analytics {
 export interface ConsentStore {
   load(): unknown;
   save(decision: ConsentDecision): void;
+}
+
+// ── Asistente guiado ─────────────────────────────────────────────────────
+
+/**
+ * Convierte el mensaje del usuario en intención + huecos. Las reglas (`rules`) y el LLM de la Fase A4
+ * (`llm`) cumplen el mismo contrato y se miden con el mismo golden set; la UI no sabe cuál corre.
+ */
+export interface IntentParser {
+  readonly id: 'rules' | 'llm';
+  /** Versión que viaja en cada evento de telemetría (reglas o modelo + digest). */
+  readonly version: string;
+  parse(text: string, ctx: ParseContext): Promise<ParseResult>;
 }

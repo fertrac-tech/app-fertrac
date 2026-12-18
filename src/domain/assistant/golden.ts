@@ -4,6 +4,7 @@
  */
 import { INTENT_NAMES, SCOPE_CATEGORIES, isIntentName, type IntentName, type ScopeCategory } from './intents';
 import { GUIDED_QUESTION_KINDS } from './guidedQuestions';
+import { refKey } from './spelling';
 
 export const GOLDEN_GROUPS = ['intencion', 'guiado', 'errores_escritura', 'fuera_de_alcance', 'mixto'] as const;
 export type GoldenGroup = (typeof GOLDEN_GROUPS)[number];
@@ -183,8 +184,8 @@ export function parseGolden(text: string): GoldenParseResult {
   return { cases, errors };
 }
 
-/** Clave de comparación de referencias: mayúsculas, sin espacios, guiones ni puntos. */
-export const refKey = (ref: string): string => ref.toUpperCase().replace(/[\s.\-]/g, '');
+/** Misma clave de referencia que el corrector y CatalogIndex (solo letras y dígitos). */
+export { refKey };
 
 /**
  * Claves con las que un vendedor puede nombrar un producto: la referencia completa, cada segmento

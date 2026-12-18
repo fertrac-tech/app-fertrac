@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { advance, answer, startGuided, type RefCandidate } from './guidedQuestions';
 import { MAX_GUIDED_STEPS } from './versions';
@@ -58,6 +59,30 @@ describe('preguntas guiadas · referencia', () => {
     const r = advance(startGuided('consultar_precio', [c('A1', 'BENDIX', 0.86), c('A2', 'BENDIX', 0.84)]));
     expect(r.question?.kind).toBe('elegir_ref');
     expect(r.state.slots.ref).toBeUndefined();
+  });
+});
+
+describe('preguntas guiadas · el intérprete ya decidió preguntar', () => {
+  it('2 marcas: pregunta la marca aunque la principal supere 80 %', () => {
+    const r = advance(startGuided('consultar_precio', [c('4300907', 'FULLER', 1), c('4300907WAP', 'WAP', 0.85)], { mustAsk: true }));
+    expect(r.question).toMatchObject({ kind: 'confirmar_marca', brand: 'FULLER' });
+  });
+  it('"No" a la marca deja la otra y la completa', () => {
+    let r = advance(startGuided('consultar_precio', [c('4300907', 'FULLER', 1), c('4300907WAP', 'WAP', 0.85)], { mustAsk: true }));
+    r = advance(answer(r.state, r.question!, { type: 'no' }));
+    expect(r.question).toMatchObject({ kind: 'confirmar_ref', ref: '4300907WAP' });
+    r = advance(answer(r.state, r.question!, { type: 'si' }));
+    expect(r.state.slots.ref).toBe('4300907WAP');
+  });
+  it('"Sí" a la marca completa la referencia de esa marca', () => {
+    let r = advance(startGuided('consultar_precio', [c('4300907', 'FULLER', 1), c('4300907WAP', 'WAP', 0.85)], { mustAsk: true }));
+    r = advance(answer(r.state, r.question!, { type: 'si' }));
+    expect(r.question).toBeNull();
+    expect(r.state.slots.ref).toBe('4300907');
+  });
+  it('3 marcas o más: elegir entre referencias', () => {
+    const r = advance(startGuided('consultar_precio', [c('A', 'FAG', 0.96), c('B', 'KOYO', 0.96), c('C', 'TIMKEN', 0.96)], { mustAsk: true }));
+    expect(r.question?.kind).toBe('elegir_ref');
   });
 });
 

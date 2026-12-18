@@ -17,11 +17,11 @@ export type PromoKind = 'promo' | 'nuevo' | 'ambos';
 
 /** Unión discriminada: agregar una intención obliga a cubrirla en cada switch exhaustivo. */
 export type Intent =
-  | { name: 'consultar_precio'; slots: { ref?: string } }
-  | { name: 'consultar_inventario'; slots: { ref?: string } }
+  | { name: 'consultar_precio'; slots: { ref?: string; brand?: string } }
+  | { name: 'consultar_inventario'; slots: { ref?: string; brand?: string } }
   | { name: 'buscar_por_filtros'; slots: { filters?: CatalogFilters; text?: string } }
-  | { name: 'promos_y_nuevos'; slots: { kind?: PromoKind; filters?: CatalogFilters } }
-  | { name: 'alternas'; slots: { ref?: string } }
+  | { name: 'promos_y_nuevos'; slots: { kind?: PromoKind; filters?: CatalogFilters; ref?: string; text?: string } }
+  | { name: 'alternas'; slots: { ref?: string; brand?: string } }
   | { name: 'comparar'; slots: { refs?: readonly string[] } }
   | { name: 'frescura_datos'; slots: Record<string, never> }
   | { name: 'favorito_agregar'; slots: { refs?: readonly string[]; list?: string } }

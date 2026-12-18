@@ -35,6 +35,13 @@ export interface GuidedState {
   /** Texto libre que el controlador debe volver a pasar por el parser. */
   readonly reparseText: string | null;
   readonly awaitingNewList: boolean;
+  /**
+   * El intérprete ya decidió preguntar (misma pieza en otra marca): nunca se completa sola.
+   * 2 marcas → "¿Buscas información de la marca X?"; 3 o más → elegir entre referencias.
+   */
+  readonly mustAsk: boolean;
+  /** Ofrecer elegir referencia en vez de preguntar la marca (errores de escritura, sufijo de marca escrito). */
+  readonly preferRefChoice: boolean;
 }
 
 export interface QuestionOption {
@@ -81,7 +88,7 @@ const INTENT_CHIPS_GENERAL: readonly IntentName[] = ['consultar_precio', 'consul
 export function startGuided(
   intent: IntentName | null,
   candidates: readonly RefCandidate[],
-  ctx: { lists?: readonly string[] } = {},
+  ctx: { lists?: readonly string[]; mustAsk?: boolean; preferRefChoice?: boolean } = {},
 ): GuidedState {
   return {
     intent,
@@ -94,6 +101,8 @@ export function startGuided(
     step: 0,
     reparseText: null,
     awaitingNewList: false,
+    mustAsk: ctx.mustAsk ?? false,
+    preferRefChoice: ctx.preferRefChoice ?? false,
   };
 }
 
@@ -121,6 +130,7 @@ function refStep(s: GuidedState): { state: GuidedState; question: GuidedQuestion
       question: { kind: 'pedir_ref', text: '¿Cuál es la referencia? Escríbela tal como aparece en el producto.', options: [] },
     };
   }
+  if (s.mustAsk) return mustAskStep(s, live);
   const close = live.filter((c) => top.score - c.score < CLOSE_CANDIDATES_GAP && c.score >= CONFIDENCE_ASK);
   if (close.length === 1 && top.score > CONFIDENCE_SURE) {
     return { state: { ...s, slots: { ...s.slots, ref: top.ref } }, question: null };
@@ -145,6 +155,37 @@ function refStep(s: GuidedState): { state: GuidedState; question: GuidedQuestion
   return {
     state: s,
     question: { kind: 'confirmar_ref', text: `¿Tu referencia es ${refLabel(top)}?`, ref: top.ref, options: YES_NO },
+  };
+}
+
+function mustAskStep(s: GuidedState, live: RefCandidate[]): { state: GuidedState; question: GuidedQuestion | null } {
+  const top = live[0]!;
+  // La marca ya elegida deja una sola: esa es.
+  if (s.confirmedBrand !== null && live.length === 1) return { state: { ...s, slots: { ...s.slots, ref: top.ref } }, question: null };
+  // "SPICER" y "SPICER/CARDAN" cuentan como una sola marca.
+  const groups: string[][] = [];
+  for (const c of live) {
+    const parts = c.brand.toUpperCase().split('/');
+    const g = groups.find((x) => x.some((b) => parts.includes(b)));
+    if (g) g.push(...parts);
+    else groups.push(parts);
+  }
+  if (groups.length === 2 && s.confirmedBrand === null && !s.preferRefChoice) {
+    return {
+      state: s,
+      question: { kind: 'confirmar_marca', text: `¿Buscas información de la marca ${top.brand}?`, brand: top.brand, options: YES_NO },
+    };
+  }
+  if (live.length === 1 && !s.preferRefChoice) {
+    return { state: s, question: { kind: 'confirmar_ref', text: `¿Tu referencia es ${refLabel(top)}?`, ref: top.ref, options: YES_NO } };
+  }
+  return {
+    state: s,
+    question: {
+      kind: 'elegir_ref',
+      text: '¿Cuál de estas referencias buscas?',
+      options: [...live.slice(0, 3).map((c) => ({ label: refLabel(c), value: c.ref })), { label: 'Ninguna de estas', value: NONE }],
+    },
   };
 }
 
