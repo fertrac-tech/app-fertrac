@@ -1,5 +1,6 @@
 import { Ga4Analytics } from '@/adapters/analytics/ga4Analytics';
 import { MemoryAnalytics } from '@/adapters/analytics/memoryAnalytics';
+import { AssistantAccessCache } from '@/adapters/assistant/assistantAccessCache';
 import { RemoteSynonymsCache } from '@/adapters/assistant/remoteSynonymsCache';
 import { RuleIntentParser } from '@/adapters/assistant/ruleIntentParser';
 import { AppsScriptCatalogSource } from '@/adapters/appsScript/catalogSource';
@@ -12,7 +13,7 @@ import { IdbFavoritesRepository, IdbSnapshotStore } from '@/adapters/storage/idb
 import { IdbFeedbackQueue, IdbTelemetryQueue } from '@/adapters/storage/idbTelemetryQueue';
 import { analyticsGranted } from '@/domain/consent';
 import { LocalConsentStore } from '@/adapters/storage/localConsentStore';
-import type { Analytics, AssistantFeedbackSink, AssistantTelemetrySink, AuthProvider, CatalogRepository, CatalogSource, DeviceIdentity } from '@/ports';
+import type { Analytics, AssistantAccess, AssistantFeedbackSink, AssistantTelemetrySink, AuthProvider, CatalogRepository, CatalogSource, DeviceIdentity } from '@/ports';
 import { AssistantController } from './assistantController';
 import { AssistantRuntime } from './assistantRuntime';
 import { AssistantUploader } from './assistantUploader';
@@ -30,6 +31,11 @@ export interface Container {
   consent: ConsentController;
   /** Asistente guiado; null si VITE_ASSISTANT_ENABLED está apagado. */
   assistant: AssistantController | null;
+  /**
+   * Fase A3: permiso por usuario (CHAT ASISTENTE). null = sin control por usuario (demo, staging sin el
+   * backend del asistente): el globo depende solo de VITE_ASSISTANT_ENABLED.
+   */
+  assistantAccess: AssistantAccess | null;
 }
 
 /**
@@ -89,11 +95,13 @@ export function createContainer(config: AppConfig): Container {
   // Asistente: responde desde la copia local del catálogo (sin red); la telemetría queda en cola local.
   // Con VITE_ASSISTANT_UPLOAD (A2) la cola se drena a op=asistente_log → spreadsheet ID_CHATBOT_LISTAS.
   let assistant: AssistantController | null = null;
+  let assistantAccess: AssistantAccess | null = null;
   if (config.assistantEnabled) {
     const db = `fertrac_v2_assistant${suffix}`;
     // Sinónimos de la hoja SINONIMOS: solo con el backend del asistente desplegado (misma bandera).
     const api = config.assistantUpload ? client : null;
     const synonyms = api ? new RemoteSynonymsCache(() => api.get({ op: 'asistente_sinonimos' }), db) : undefined;
+    if (api) assistantAccess = new AssistantAccessCache(() => api.get({ op: 'asistente_acceso' }), db);
     const runtime = new AssistantRuntime(catalog, (products, extra) => new RuleIntentParser(products, extra), synonyms);
     const queue = new IdbTelemetryQueue(db);
     const votes = new IdbFeedbackQueue(db);
@@ -128,5 +136,5 @@ export function createContainer(config: AppConfig): Container {
     });
   }
 
-  return { config, catalog, session, favorites, analytics, consent, assistant };
+  return { config, catalog, session, favorites, analytics, consent, assistant, assistantAccess };
 }

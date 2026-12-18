@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { AssistantNavigation } from '@/app/assistantController';
 import { pseudonymousUserId } from '@/domain/analytics';
@@ -11,15 +11,25 @@ import { AssistantPanel } from './AssistantPanel';
 
 /**
  * Globo flotante del asistente en el Catálogo (decisión A, 15-dic-2026): esquina inferior derecha;
- * hoja inferior en móvil y panel de 380 px desde 600 px. Solo existe si el asistente está habilitado.
+ * hoja inferior en móvil y panel de 380 px desde 600 px. Solo existe si el asistente está habilitado
+ * (VITE_ASSISTANT_ENABLED) y, con el backend del asistente, si el usuario tiene CHAT ASISTENTE = Sí (A3).
  */
 export function AssistantLauncher() {
-  const { assistant, session } = useContainer();
+  const { assistant, assistantAccess, session } = useContainer();
   const ready = useReady();
   const breakpoint = useBreakpoint();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const email = ready.session.user.email;
+  const allowed = useSyncExternalStore(
+    useCallback((l: () => void) => assistantAccess?.subscribe(l) ?? (() => undefined), [assistantAccess]),
+    () => !assistantAccess || assistantAccess.isEnabled(email),
+  );
+
+  // Fase A3: el permiso se consulta al entrar al Catálogo (como máximo cada 10 min).
+  useEffect(() => {
+    void assistantAccess?.refresh(email);
+  }, [assistantAccess, email]);
 
   // Seudónimo de GA4 para la telemetría (nunca el correo).
   useEffect(() => {
@@ -41,7 +51,7 @@ export function AssistantLauncher() {
     navigate({ pathname: '/', search });
   };
 
-  if (!assistant) return null;
+  if (!assistant || !allowed) return null;
   return (
     <>
       {!open && (

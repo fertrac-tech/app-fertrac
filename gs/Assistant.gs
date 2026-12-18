@@ -11,6 +11,7 @@
 //                       (GOLDEN_SINONIMOS=archivo.tsv npx vitest run golden.eval)
 //
 // Operaciones (después de la autorización de API.gs, con token st1):
+//   op=asistente_acceso     → { asistente: true|false }  (Fase A3: la app muestra el globo solo con true)
 //   op=asistente_log        turnos=<JSON de hasta 50 eventos>
 //   op=asistente_feedback   feedback=<JSON de hasta 50 votos>
 //   op=asistente_sinonimos  → { version, sinonimos: [{ de, a }] }
@@ -18,6 +19,11 @@
 // Privacidad: nunca se guarda el correo (solo el seudónimo de GA4 que manda la app);
 // el texto llega ya filtrado y aquí se vuelve a vaciar si parece NIT, teléfono o correo.
 // Retención: purgarAsistente() borra lo de más de 90 días (trigger diario).
+//
+// Pruebas controladas (Fase A3): columna CHAT ASISTENTE (Sí/No) en USUARIOS AUTORIZADOS, ubicada por
+// encabezado. SI/SÍ/S/TRUE/1/casilla marcada = Sí; vacío u otro = No. Solo cuenta con ESTADO ACTIVO o
+// HIGH LEVEL. Con No, los turnos y votos se reciben y se descartan (la app no los reintenta).
+// Tras cambiar la columna, el efecto tarda hasta ACL_TTL (5 min) o invalidarCacheAutorizacion_().
 // ============================================================
 
 const ASISTENTE = {
@@ -47,7 +53,14 @@ const ASISTENTE_COLUMNAS_SINONIMOS = ["DE", "A", "ACTIVO", "NOTA"];
 // ── Entrada única desde API.gs (ya autorizado). Nunca lanza: responde { ok, ... }. ──
 function atenderAsistente_(params, emailVerificado) {
   try {
+    if (params.op === "asistente_acceso") return { ok: true, asistente: asistenteHabilitado_(emailVerificado) };
     if (params.op === "asistente_sinonimos") return Object.assign({ ok: true }, sinonimosAsistente_());
+    const esLote = params.op === "asistente_log" || params.op === "asistente_feedback";
+    if (esLote && !asistenteHabilitado_(emailVerificado)) {
+      // Usuario con CHAT ASISTENTE = No: no se guarda nada; se confirma para que la app vacíe su cola.
+      const lote = leerLoteAsistente_(params.op === "asistente_log" ? params.turnos : params.feedback);
+      return lote.ok ? { ok: true, recibidos: lote.items.length, guardados: 0, motivo: "no_habilitado" } : lote;
+    }
     if (params.op === "asistente_log") {
       const lote = leerLoteAsistente_(params.turnos);
       if (!lote.ok) return lote;
@@ -68,6 +81,18 @@ function atenderAsistente_(params, emailVerificado) {
 }
 
 // ── Validación pura (sin servicios de Google: se prueba en Node) ──────────
+
+/** Celda CHAT ASISTENTE → Sí. Casilla de verificación (true) o texto SI/SÍ/S/TRUE/1. */
+function esSiAsistente_(v) {
+  if (v === true || v === 1) return true;
+  const t = String(v === null || v === undefined ? "" : v).trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return ["SI", "S", "TRUE", "1", "VERDADERO"].indexOf(t) >= 0;
+}
+
+/** Usuario de la ACL con el asistente habilitado: CHAT ASISTENTE = Sí y ESTADO ACTIVO o HIGH LEVEL. */
+function asistenteDeUsuario_(u) {
+  return !!u && u.asistente === true && (u.estado === "ACTIVO" || u.estado === "HIGH LEVEL");
+}
 
 /** JSON de un arreglo de hasta MAX_LOTE elementos. */
 function leerLoteAsistente_(texto) {
@@ -144,6 +169,11 @@ function normalizarSinonimosAsistente_(filas) {
 }
 
 // ── Servicios de Google ───────────────────────────────────────────────────
+
+function asistenteHabilitado_(email) {
+  const mapa = leerUsuariosAcl_();
+  return !!email && asistenteDeUsuario_(mapa && mapa[String(email).trim().toLowerCase()]);
+}
 
 function hojaAsistente_(nombre, columnas) {
   const ss = SpreadsheetApp.openById(CONFIG.ID_CHATBOT_LISTAS);

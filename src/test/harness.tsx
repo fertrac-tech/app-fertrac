@@ -12,7 +12,7 @@ import { FavoritesController } from '@/app/favoritesController';
 import { SessionController } from '@/app/sessionController';
 import type { AccessCode } from '@/domain/access';
 import { emptyFavorites, type FavoritesState } from '@/domain/favorites';
-import type { AuthProvider, CatalogSnapshot, Session, UserProfile } from '@/ports';
+import type { AssistantAccess, AuthProvider, CatalogSnapshot, Session, UserProfile } from '@/ports';
 import { App } from '@/ui/App';
 import { ContainerProvider } from '@/ui/context';
 
@@ -57,6 +57,8 @@ interface Options {
   consent?: 'pending' | 'granted' | 'denied';
   /** Asistente guiado encendido (VITE_ASSISTANT_ENABLED), armado como en el contenedor real. */
   assistant?: boolean;
+  /** Permiso por usuario (Fase A3); sin él, el globo depende solo de `assistant`. */
+  assistantAccess?: AssistantAccess;
 }
 
 export function renderApp(options: Options = {}) {
@@ -116,6 +118,7 @@ export function renderApp(options: Options = {}) {
       () => 1_700_000_000_000,
     ),
     assistant: options.assistant ? assistantFor(catalog, favorites) : null,
+    assistantAccess: options.assistantAccess ?? null,
   };
 
   const view = render(

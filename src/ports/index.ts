@@ -196,6 +196,17 @@ export interface AssistantTelemetrySink {
   emit(turn: AssistantTurn): void;
 }
 
+/**
+ * Pruebas controladas (Fase A3): ¿el usuario tiene CHAT ASISTENTE = Sí? Falla cerrada: mientras no
+ * haya respuesta del backend para ESTE correo, el globo no se muestra.
+ */
+export interface AssistantAccess {
+  isEnabled(email: string): boolean;
+  /** Consulta el backend (con un mínimo entre consultas); nunca lanza. */
+  refresh(email: string): Promise<void>;
+  subscribe(listener: () => void): () => void;
+}
+
 /** Votos 👍/👎 del asistente (cola local; el emisor los envía a op=asistente_feedback). */
 export interface AssistantFeedbackSink {
   emit(feedback: AssistantFeedback): void;

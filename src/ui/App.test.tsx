@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderApp } from '@/test/harness';
@@ -634,5 +634,28 @@ describe('Asistente guiado (globo del Catálogo)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Abrir asistente del catálogo' }));
     expect(screen.getByRole('dialog', { name: 'Asistente del catálogo' })).not.toHaveAttribute('aria-modal');
     expect(screen.getByRole('searchbox')).toBeInTheDocument();
+  });
+
+  it('pruebas controladas (A3): sin CHAT ASISTENTE = Sí no hay globo; al habilitarlo aparece', async () => {
+    let enabled = false;
+    const listeners = new Set<() => void>();
+    const refresh = vi.fn(async () => undefined);
+    const access = {
+      isEnabled: () => enabled,
+      refresh,
+      subscribe: (l: () => void) => {
+        listeners.add(l);
+        return () => listeners.delete(l);
+      },
+    };
+    renderApp({ assistant: true, assistantAccess: access });
+    await screen.findByRole('list', { name: 'Productos' });
+    expect(refresh).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Abrir asistente del catálogo' })).not.toBeInTheDocument();
+    act(() => {
+      enabled = true;
+      listeners.forEach((l) => l());
+    });
+    expect(await screen.findByRole('button', { name: 'Abrir asistente del catálogo' })).toBeInTheDocument();
   });
 });
