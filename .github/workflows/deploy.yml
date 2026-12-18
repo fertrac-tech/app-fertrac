@@ -29,6 +29,10 @@ jobs:
         env:
           VITE_PRIVACY_POLICY_URL: ${{ vars.PRIVACY_POLICY_URL }}
           VITE_GA4_ID: ${{ vars.GA4_MEASUREMENT_ID }}
+          # Asistente guiado: variables del repo (true/false). UPLOAD solo con gs/Assistant.gs desplegado
+          # en el Apps Script de producción; con UPLOAD el globo exige CHAT ASISTENTE = Sí (Fase A3).
+          VITE_ASSISTANT_ENABLED: ${{ vars.ASSISTANT_ENABLED }}
+          VITE_ASSISTANT_UPLOAD: ${{ vars.ASSISTANT_UPLOAD }}
       - run: echo "app.fertrac.com" > dist/CNAME
       - uses: actions/upload-pages-artifact@v3
         with:
