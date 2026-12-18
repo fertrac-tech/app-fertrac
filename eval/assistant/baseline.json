@@ -1,0 +1,8 @@
+{
+  "descripcion": "Último resultado aprobado por intención. Se escribe al promover una versión.",
+  "ruleset_version": null,
+  "golden_sha256": null,
+  "total": null,
+  "out_of_scope": null,
+  "por_intencion": {}
+}
