@@ -5,6 +5,7 @@ import { RuleIntentParser } from '@/adapters/assistant/ruleIntentParser';
 import { AssistantController } from '@/app/assistantController';
 import { CatalogIndex } from '@/domain/catalogQuery';
 import { addFavorite, createList, emptyFavorites, setFavoriteLists, type FavoritesState } from '@/domain/favorites';
+import type { AssistantFeedback } from '@/domain/assistant/feedback';
 import { makeProduct } from '@/domain/testing';
 import { AssistantPanel } from './AssistantPanel';
 
@@ -20,6 +21,7 @@ const products = [
 
 let favorites: FavoritesState;
 let assistant: AssistantController;
+let votes: AssistantFeedback[];
 const handlers = () => ({ onClose: vi.fn(), onOpenProduct: vi.fn(), onOpenQuery: vi.fn(), onNavigate: vi.fn() });
 
 beforeEach(() => {
@@ -30,8 +32,10 @@ beforeEach(() => {
     catalog: () => ({ index: new CatalogIndex(products), syncedAt: Date.now() }),
     favorites: { getState: () => favorites, replaceState: (s) => (favorites = s) },
     telemetry: { emit: () => undefined },
+    feedback: { emit: (f) => votes.push(f) },
     textConsent: () => false,
   });
+  votes = [];
 });
 
 const ask = async (text: string) => {
@@ -110,5 +114,31 @@ describe('AssistantPanel', () => {
     render(<AssistantPanel assistant={assistant} layout="sheet" {...h} />);
     await userEvent.keyboard('{Escape}');
     expect(h.onClose).toHaveBeenCalled();
+  });
+
+  it('👍 registra el voto y agradece; ya no se puede votar de nuevo', async () => {
+    render(<AssistantPanel assistant={assistant} layout="panel" {...handlers()} />);
+    await ask('precio de la K3367');
+    await userEvent.click(await screen.findByRole('button', { name: 'Me sirvió' }));
+    expect(votes).toEqual([expect.objectContaining({ vote: 'up', reason: null, outcome: 'answered' })]);
+    expect(screen.getByText('Gracias por tu opinión.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Me sirvió' })).not.toBeInTheDocument();
+  });
+
+  it('👎 pide un motivo cerrado y lo envía', async () => {
+    render(<AssistantPanel assistant={assistant} layout="panel" {...handlers()} />);
+    await ask('precio de la K3367');
+    await userEvent.click(await screen.findByRole('button', { name: 'No me sirvió' }));
+    expect(votes).toHaveLength(0);
+    await userEvent.click(within(screen.getByRole('group', { name: '¿Qué falló?' })).getByRole('button', { name: 'Dato equivocado' }));
+    expect(votes).toEqual([expect.objectContaining({ vote: 'down', reason: 'respuesta_equivocada' })]);
+    expect(screen.getByText('Gracias por tu opinión.')).toBeInTheDocument();
+  });
+
+  it('una pregunta guiada no muestra 👍/👎', async () => {
+    render(<AssistantPanel assistant={assistant} layout="panel" {...handlers()} />);
+    await ask('presio de la 4300907');
+    expect(await screen.findByRole('button', { name: 'Sí' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Me sirvió' })).not.toBeInTheDocument();
   });
 });

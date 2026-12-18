@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { RuleIntentParser } from '@/adapters/assistant/ruleIntentParser';
 import { CatalogIndex } from '@/domain/catalogQuery';
 import { addFavorite, createList, emptyFavorites, setFavoriteLists, type FavoritesState } from '@/domain/favorites';
+import type { AssistantFeedback } from '@/domain/assistant/feedback';
 import type { AssistantTurn } from '@/domain/assistant/telemetry';
 import type { Product } from '@/domain/product';
-import { AssistantController } from './assistantController';
+import { AssistantController, type AssistantMessage } from './assistantController';
 
 const product = (ref: string, name: string, brand: string, extra: Partial<Product> = {}): Product => ({
   ref, name, brand, line: brand, category: 'TRANSMISION', subcategory: 'SINCRONIZADORES', type: 'SINCRONIZADOR', application: '',
@@ -20,6 +21,7 @@ const products = [
 
 let favorites: FavoritesState;
 let turns: AssistantTurn[];
+let votes: AssistantFeedback[];
 let consent: boolean;
 let clock: number;
 let ids: number;
@@ -29,6 +31,7 @@ beforeEach(() => {
   favorites = createList(createList(emptyFavorites(), 'Taller Norte', 'l1', 1), 'Frenos', 'l2', 2);
   favorites = setFavoriteLists(addFavorite(favorites, '4300907', 3), '4300907', ['l1'], 4);
   turns = [];
+  votes = [];
   consent = true;
   clock = 1_000_000;
   ids = 0;
@@ -37,6 +40,7 @@ beforeEach(() => {
     catalog: () => ({ index: new CatalogIndex(products), syncedAt: clock - 3_600_000 }),
     favorites: { getState: () => favorites, replaceState: (s) => (favorites = s) },
     telemetry: { emit: (t) => turns.push(t) },
+    feedback: { emit: (f) => votes.push(f) },
     userPseudo: () => 'abc123',
     textConsent: () => consent,
     now: () => clock,
@@ -175,5 +179,45 @@ describe('privacidad de la telemetría', () => {
     await assistant.send('precio de la K3367');
     expect(turns[0]!.conversation_id).not.toBe(turns[1]!.conversation_id);
     expect(assistant.getState().messages).toHaveLength(2);
+  });
+});
+
+describe('feedback 👍/👎', () => {
+  const lastBot = () => assistant.getState().messages.filter((m) => m.from === 'asistente').at(-1)!;
+
+  it('👍 a una respuesta final: un voto ligado al turn_id, sin motivo, y no se repite', async () => {
+    await assistant.send('precio de la K3367');
+    const m = lastBot();
+    expect(m.turnId).toBe(turns[0]!.turn_id);
+    expect(assistant.canRate(m)).toBe(true);
+    expect(assistant.rate(m.id, 'up', 'otro')).toBe(true);
+    expect(votes).toEqual([
+      expect.objectContaining({
+        schema: 'AssistantFeedback@1', turn_id: turns[0]!.turn_id, conversation_id: turns[0]!.conversation_id,
+        user_pseudo: 'abc123', vote: 'up', reason: null, intent: 'consultar_precio', outcome: 'answered',
+      }),
+    ]);
+    expect(lastBot().feedback).toEqual({ vote: 'up', reason: null });
+    expect(assistant.canRate(lastBot())).toBe(false);
+    expect(assistant.rate(m.id, 'down', 'no_entendio')).toBe(false);
+    expect(votes).toHaveLength(1);
+  });
+
+  it('👎 lleva el motivo elegido; sin motivo queda "otro"', async () => {
+    await assistant.send('precio de la ZZ999999');
+    expect(assistant.rate(lastBot().id, 'down', 'no_encontro')).toBe(true);
+    expect(votes[0]).toMatchObject({ vote: 'down', reason: 'no_encontro', outcome: 'no_result' });
+    await assistant.send('precio de la K3367');
+    assistant.rate(lastBot().id, 'down');
+    expect(votes[1]?.reason).toBe('otro');
+  });
+
+  it('las preguntas guiadas y los mensajes del usuario no se califican', async () => {
+    await assistant.send('presio de la 4300907');
+    const [user, bot] = assistant.getState().messages as [AssistantMessage, AssistantMessage];
+    expect(bot.answer?.outcome).toBe('clarify');
+    expect(assistant.canRate(bot)).toBe(false);
+    expect(assistant.rate(user.id, 'up')).toBe(false);
+    expect(votes).toHaveLength(0);
   });
 });

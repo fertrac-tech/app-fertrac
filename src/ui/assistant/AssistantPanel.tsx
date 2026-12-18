@@ -3,6 +3,7 @@ import type { AssistantController, AssistantMessage, AssistantNavigation } from 
 import { UNKNOWN_CHIPS, priceText, productTitle, stockText } from '@/domain/assistant/answers';
 import type { QuestionOption } from '@/domain/assistant/guidedQuestions';
 import { UNDO_WINDOW_MS } from '@/domain/assistant/commands';
+import { FEEDBACK_REASONS, FEEDBACK_REASON_LABEL, type FeedbackReason, type FeedbackVote } from '@/domain/assistant/feedback';
 import type { CatalogQuery } from '@/domain/catalogQuery';
 import type { Product } from '@/domain/product';
 import { GrossPrice } from '../components/PriceAlert';
@@ -111,6 +112,8 @@ export function AssistantPanel({ assistant, layout, onClose, onOpenProduct, onOp
             onConfirm={() => assistant.confirm()}
             onCancel={() => assistant.cancel()}
             hasPendingAction={Boolean(pending?.action) && m.answer === pending}
+            rateable={assistant.canRate(m)}
+            onRate={(vote, reason) => assistant.rate(m.id, vote, reason)}
           />
         ))}
       </div>
@@ -162,9 +165,12 @@ interface MessageProps {
   onOpenQuery: (query: CatalogQuery) => void;
   onConfirm: () => void;
   onCancel: () => void;
+  /** Respuesta final aún sin voto: muestra 👍/👎. */
+  rateable: boolean;
+  onRate: (vote: FeedbackVote, reason: FeedbackReason | null) => void;
 }
 
-function Message({ message, active, busy, hasPendingAction, onChoose, onOpenProduct, onOpenQuery, onConfirm, onCancel }: MessageProps) {
+function Message({ message, active, busy, hasPendingAction, onChoose, onOpenProduct, onOpenQuery, onConfirm, onCancel, rateable, onRate }: MessageProps) {
   if (message.from === 'usuario') {
     return (
       <div className="assistant__msg assistant__msg--user">
@@ -213,6 +219,43 @@ function Message({ message, active, busy, hasPendingAction, onChoose, onOpenProd
         </div>
       )}
       {options.length > 0 && <Chips options={options} onChoose={onChoose} disabled={busy} />}
+      {(rateable || message.feedback) && <Feedback rated={Boolean(message.feedback)} onRate={onRate} />}
+    </div>
+  );
+}
+
+/** 👍 se envía de inmediato; 👎 pide un motivo cerrado (sin texto libre). */
+function Feedback({ rated, onRate }: { rated: boolean; onRate: (vote: FeedbackVote, reason: FeedbackReason | null) => void }) {
+  const [askReason, setAskReason] = useState(false);
+  if (rated) {
+    return (
+      <p className="assistant__feedback-done" role="status">
+        Gracias por tu opinión.
+      </p>
+    );
+  }
+  if (askReason) {
+    return (
+      <div className="assistant__feedback" role="group" aria-label="¿Qué falló?">
+        <span className="assistant__feedback-label">¿Qué falló?</span>
+        <div className="assistant__chips">
+          {FEEDBACK_REASONS.map((r) => (
+            <button key={r} type="button" className="assistant__chip" onClick={() => onRate('down', r)}>
+              {FEEDBACK_REASON_LABEL[r]}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="assistant__feedback" role="group" aria-label="¿Te sirvió esta respuesta?">
+      <button type="button" className="assistant__vote" aria-label="Me sirvió" onClick={() => onRate('up', null)}>
+        👍
+      </button>
+      <button type="button" className="assistant__vote" aria-label="No me sirvió" onClick={() => setAskReason(true)}>
+        👎
+      </button>
     </div>
   );
 }

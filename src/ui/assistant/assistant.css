@@ -275,3 +275,38 @@
     bottom: calc(24px + var(--safe-bottom));
   }
 }
+
+/* ── Feedback 👍/👎 ── */
+.assistant__feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.assistant__feedback-label,
+.assistant__feedback-done {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.assistant__feedback-label {
+  width: 100%;
+}
+.assistant__vote {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.assistant__vote:hover,
+.assistant__vote:focus-visible {
+  border-color: var(--brand-ui);
+  background: var(--brand-primary-soft);
+}

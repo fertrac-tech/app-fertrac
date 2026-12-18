@@ -1,35 +1,34 @@
-import type { AssistantTurn } from '@/domain/assistant/telemetry';
-
 /** Lote máximo por envío (el backend rechaza más de 50; el plan fija 20). */
 export const UPLOAD_BATCH = 20;
 /** Cada cuánto se drena la cola aunque no se llegue al lote. */
 export const UPLOAD_INTERVAL_MS = 60_000;
 
-/** Lo que el emisor necesita de la cola local (IdbTelemetryQueue lo cumple). */
-export interface TurnQueue {
-  peek(max: number): Promise<AssistantTurn[]>;
+/** Lo que el emisor necesita de la cola local (IdbEventQueue lo cumple). */
+export interface EventQueue<T> {
+  peek(max: number): Promise<T[]>;
   size(): Promise<number>;
-  ack(turnIds: readonly string[]): Promise<void>;
+  ack(ids: readonly string[]): Promise<void>;
 }
 
-/** op=asistente_log: envía un lote y devuelve la respuesta cruda del backend. */
-export type SendTurns = (turns: AssistantTurn[]) => Promise<unknown>;
+/** op=asistente_log | asistente_feedback: envía un lote y devuelve la respuesta cruda del backend. */
+export type SendBatch<T> = (events: T[]) => Promise<unknown>;
 
 export type UploaderState = 'idle' | 'sending' | 'paused';
 
 /**
- * Drena la cola de turnos hacia ID_CHATBOT_LISTAS (Fase A2): cada 20 eventos o cada 60 s, en serie.
+ * Drena una cola de eventos (turnos o votos) hacia ID_CHATBOT_LISTAS (Fase A2): cada 20 eventos o cada 60 s, en serie.
  * - Solo confirma (`ack`) lo que el backend dice haber recibido; un error deja todo en la cola.
  * - Si la respuesta no trae `recibidos`, el backend desplegado aún no conoce la op: se pausa
  *   hasta el próximo arranque y los eventos se conservan (la cola tiene tope y purga a 90 días).
  */
-export class AssistantUploader {
+export class AssistantUploader<T> {
   private state: UploaderState = 'idle';
   private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
-    private readonly queue: TurnQueue,
-    private readonly send: SendTurns,
+    private readonly queue: EventQueue<T>,
+    private readonly send: SendBatch<T>,
+    private readonly idOf: (event: T) => string,
     private readonly intervalMs = UPLOAD_INTERVAL_MS,
   ) {}
 
@@ -67,7 +66,7 @@ export class AssistantUploader {
           next = 'paused';
           break;
         }
-        await this.queue.ack(batch.map((t) => t.turn_id));
+        await this.queue.ack(batch.map(this.idOf));
         if (batch.length < UPLOAD_BATCH) break;
       }
     } catch {

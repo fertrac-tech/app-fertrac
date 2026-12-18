@@ -6,6 +6,7 @@
 import type { AccessCode } from '@/domain/access';
 import type { AnalyticsEvent, AnalyticsScreen } from '@/domain/analytics';
 import type { ParseContext, ParseResult } from '@/domain/assistant/rules';
+import type { AssistantFeedback } from '@/domain/assistant/feedback';
 import type { AssistantTurn } from '@/domain/assistant/telemetry';
 import type { ConsentDecision } from '@/domain/consent';
 import type { CatalogIndex, CatalogPage, CatalogQuery, Facets } from '@/domain/catalogQuery';
@@ -193,4 +194,9 @@ export interface IntentParser {
 /** Destino de los eventos AssistantTurn (A1: cola local en IndexedDB; A2: envío por lotes a op=asistente_log). */
 export interface AssistantTelemetrySink {
   emit(turn: AssistantTurn): void;
+}
+
+/** Votos 👍/👎 del asistente (cola local; el emisor los envía a op=asistente_feedback). */
+export interface AssistantFeedbackSink {
+  emit(feedback: AssistantFeedback): void;
 }

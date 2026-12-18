@@ -13,7 +13,13 @@ import { isIntentName, type Intent, type IntentName } from '@/domain/assistant/i
 import { answerIntent, buildAnswer, resolve, type Answer, type FavoriteAction, type ResolveContext } from '@/domain/assistant/resolver';
 import type { ParseResult } from '@/domain/assistant/rules';
 import { ASSISTANT_TURN_SCHEMA, safeSlots, telemetryText, type InputMode, type TurnOutcome } from '@/domain/assistant/telemetry';
-import type { AssistantTelemetrySink, IntentParser } from '@/ports';
+import {
+  ASSISTANT_FEEDBACK_SCHEMA,
+  RATEABLE_OUTCOMES,
+  type FeedbackReason,
+  type FeedbackVote,
+} from '@/domain/assistant/feedback';
+import type { AssistantFeedbackSink, AssistantTelemetrySink, IntentParser } from '@/ports';
 
 export type AssistantNavigation = 'favoritos' | 'sincronizar';
 
@@ -23,6 +29,10 @@ export interface AssistantMessage {
   readonly text: string;
   readonly answer: Answer | null;
   readonly at: number;
+  /** turn_id de la telemetría (respuestas del asistente); liga el 👍/👎 con el turno. */
+  readonly turnId?: string;
+  /** Voto ya dado a esta respuesta (uno por respuesta). */
+  readonly feedback?: { readonly vote: FeedbackVote; readonly reason: FeedbackReason | null };
 }
 
 export interface AssistantViewState {
@@ -43,6 +53,8 @@ export interface AssistantDeps {
   readonly catalog: () => { index: CatalogIndex; syncedAt: number | null };
   readonly favorites: { getState(): FavoritesState; replaceState(next: FavoritesState): void };
   readonly telemetry: AssistantTelemetrySink;
+  /** Votos 👍/👎; sin él, el panel no muestra los botones. */
+  readonly feedback?: AssistantFeedbackSink;
   /** Seudónimo de GA4 por defecto (si no se llamó `identify`). */
   readonly userPseudo?: () => string | null;
   /** Consentimiento de analítica: sin él, el texto no viaja en la telemetría. */
@@ -173,6 +185,35 @@ export class AssistantController {
 
   // ── Turnos ──────────────────────────────────────────────────────────────────────────
 
+  /** La respuesta admite 👍/👎: final, ligada a un turno, sin voto previo y con cola de feedback. */
+  canRate(message: AssistantMessage): boolean {
+    const outcome = message.answer?.outcome;
+    return Boolean(this.deps.feedback && message.turnId && !message.feedback && outcome && RATEABLE_OUTCOMES.has(outcome));
+  }
+
+  /** Un voto por respuesta; 👎 lleva motivo cerrado. Devuelve false si no se pudo calificar. */
+  rate(messageId: string, vote: FeedbackVote, reason: FeedbackReason | null = null): boolean {
+    const message = this.messages.find((m) => m.id === messageId);
+    if (!message || !this.canRate(message) || !message.answer || !message.turnId) return false;
+    const finalReason = vote === 'down' ? reason ?? 'otro' : null;
+    this.deps.feedback!.emit({
+      schema: ASSISTANT_FEEDBACK_SCHEMA,
+      feedback_id: this.newId(),
+      turn_id: message.turnId,
+      conversation_id: this.conversationId,
+      user_pseudo: this.userPseudo ?? this.deps.userPseudo?.() ?? null,
+      at: this.now(),
+      vote,
+      reason: finalReason,
+      intent: message.answer.intent ?? null,
+      outcome: message.answer.outcome,
+    });
+    const rated: AssistantMessage = { ...message, feedback: { vote, reason: finalReason } };
+    this.messages = this.messages.map((m) => (m === message ? rated : m));
+    this.notify();
+    return true;
+  }
+
   private ctx(): ResolveContext {
     const { index, syncedAt } = this.deps.catalog();
     return { catalog: index, syncedAt, now: this.now(), favorites: this.deps.favorites.getState() };
@@ -300,25 +341,26 @@ export class AssistantController {
 
   private finish(answer: Answer, base: Intent | null, parse: ParseResult | null, meta: TurnMeta): TurnResult {
     this.pending = answer.question || answer.action ? { answer, base, parse } : null;
-    this.say('asistente', answer.message, answer);
-    this.emit(answer.outcome, answer, { ...meta, intent: meta.intent ?? base });
+    const turnId = this.emit(answer.outcome, answer, { ...meta, intent: meta.intent ?? base });
+    this.say('asistente', answer.message, answer, turnId);
     this.notify();
     return { answer };
   }
 
-  private say(from: AssistantMessage['from'], text: string, answer: Answer | null = null): void {
-    this.messages = [...this.messages, { id: this.newId(), from, text, answer, at: this.now() }];
+  private say(from: AssistantMessage['from'], text: string, answer: Answer | null = null, turnId?: string): void {
+    this.messages = [...this.messages, { id: this.newId(), from, text, answer, at: this.now(), ...(turnId ? { turnId } : {}) }];
   }
 
-  private emit(outcome: TurnOutcome, answer: Answer | null, meta: TurnMeta): void {
+  private emit(outcome: TurnOutcome, answer: Answer | null, meta: TurnMeta): string {
     const parse = meta.parse ?? null;
     const intentFromParse = parse?.kind === 'intent' ? parse.intent : null;
     const corrections = parse ? parse.spelling.corrections.filter((c) => SPELLING.has(c.type)).map((c) => c.type) : [];
     const scope =
       intentFromParse?.name === 'fuera_de_alcance' ? intentFromParse.slots.category : parse?.kind === 'intent' ? parse.scopeNote : null;
+    const turnId = this.newId();
     this.deps.telemetry.emit({
       schema: ASSISTANT_TURN_SCHEMA,
-      turn_id: this.newId(),
+      turn_id: turnId,
       conversation_id: this.conversationId,
       user_pseudo: this.userPseudo ?? this.deps.userPseudo?.() ?? null,
       at: this.now(),
@@ -337,6 +379,7 @@ export class AssistantController {
       catalog_synced_at: this.deps.catalog().syncedAt,
       text: meta.mode === 'texto' && parse ? telemetryText(parse.spelling.typed, parse.sensitive, this.deps.textConsent()) : null,
     });
+    return turnId;
   }
 
   private notify(): void {

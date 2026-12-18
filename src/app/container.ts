@@ -8,10 +8,10 @@ import { BrowserDeviceIdentity } from '@/adapters/device/browserDeviceIdentity';
 import { GoogleAuthProvider } from '@/adapters/google/googleAuthProvider';
 import { MockAuthProvider, MockCatalogSource, MockDeviceIdentity } from '@/adapters/mock/mockAdapters';
 import { IdbFavoritesRepository, IdbSnapshotStore } from '@/adapters/storage/idbStores';
-import { IdbTelemetryQueue } from '@/adapters/storage/idbTelemetryQueue';
+import { IdbFeedbackQueue, IdbTelemetryQueue } from '@/adapters/storage/idbTelemetryQueue';
 import { analyticsGranted } from '@/domain/consent';
 import { LocalConsentStore } from '@/adapters/storage/localConsentStore';
-import type { Analytics, AssistantTelemetrySink, AuthProvider, CatalogRepository, CatalogSource, DeviceIdentity } from '@/ports';
+import type { Analytics, AssistantFeedbackSink, AssistantTelemetrySink, AuthProvider, CatalogRepository, CatalogSource, DeviceIdentity } from '@/ports';
 import { AssistantController } from './assistantController';
 import { AssistantRuntime } from './assistantRuntime';
 import { AssistantUploader } from './assistantUploader';
@@ -90,18 +90,27 @@ export function createContainer(config: AppConfig): Container {
   let assistant: AssistantController | null = null;
   if (config.assistantEnabled) {
     const runtime = new AssistantRuntime(catalog, (products) => new RuleIntentParser(products));
-    const queue = new IdbTelemetryQueue(`fertrac_v2_assistant${suffix}`);
+    const db = `fertrac_v2_assistant${suffix}`;
+    const queue = new IdbTelemetryQueue(db);
+    const votes = new IdbFeedbackQueue(db);
     let telemetry: AssistantTelemetrySink = queue;
+    let feedback: AssistantFeedbackSink = votes;
     if (client && config.assistantUpload) {
       const api = client;
-      const uploader = new AssistantUploader(queue, (turns) =>
-        api.get({ op: 'asistente_log', turnos: JSON.stringify(turns) }),
-      );
-      uploader.start();
+      const turnsUp = new AssistantUploader(queue, (turns) => api.get({ op: 'asistente_log', turnos: JSON.stringify(turns) }), (t) => t.turn_id);
+      const votesUp = new AssistantUploader(votes, (items) => api.get({ op: 'asistente_feedback', feedback: JSON.stringify(items) }), (f) => f.feedback_id);
+      turnsUp.start();
+      votesUp.start();
       telemetry = {
         emit: (turn) => {
           queue.emit(turn);
-          void queue.flush().then(() => uploader.notify());
+          void queue.flush().then(() => turnsUp.notify());
+        },
+      };
+      feedback = {
+        emit: (vote) => {
+          votes.emit(vote);
+          void votes.flush().then(() => votesUp.notify());
         },
       };
     }
@@ -111,6 +120,7 @@ export function createContainer(config: AppConfig): Container {
       catalog: () => runtime.current(),
       favorites,
       telemetry,
+      feedback,
       textConsent: () => analyticsGranted(consent.getState()),
     });
   }
